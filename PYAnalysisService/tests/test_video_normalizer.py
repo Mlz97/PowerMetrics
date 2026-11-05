@@ -103,7 +103,14 @@ class CommandTest(unittest.TestCase):
     def test_only_the_short_side_is_capped_so_portrait_videos_keep_their_height(self):
         command = normalize_command("/videos/a.mov", "/videos/a_normalized.mp4", fps=30.0, max_seconds=60)
         self.assertEqual(command[command.index("-vf") + 1],
-                         "scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)'")
+                         "scale='if(gt(iw,ih),-2,trunc(min(1080,iw)/2)*2)':'if(gt(iw,ih),trunc(min(1080,ih)/2)*2,-2)'")
+
+    def test_short_side_is_rounded_down_to_even_because_yuv420p_rejects_odd_sizes(self):
+        command = normalize_command("/videos/a.mov", "/videos/a_normalized.mp4", fps=30.0, max_seconds=60)
+        scale = command[command.index("-vf") + 1]
+        # -2 keeps the long side even; the capped short side must be even too (a 1079x1920 upload)
+        self.assertEqual(scale.count("trunc(min(1080,"), 2)
+        self.assertNotIn("min(1080,iw))", scale.replace("trunc(min(1080,iw)/2)*2", ""))
 
     def test_normalize_command_without_known_fps_keeps_source_timing(self):
         command = normalize_command("/videos/a.mov", "/videos/a_normalized.mp4", fps=None, max_seconds=60)

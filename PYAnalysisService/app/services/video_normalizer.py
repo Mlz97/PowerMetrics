@@ -79,8 +79,10 @@ def _seconds(value: float) -> str:
 def normalize_command(src: str, dst: str, fps: Optional[float], max_seconds: float) -> List[str]:
     # ffmpeg aplica la rotacion de los metadatos al decodificar, el resultado ya sale derecho
     command = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", src, "-map", "0:v:0",
-               # Se limita el lado corto: un vertical de movil (1080x1920 ya rotado) conserva su resolucion
-               "-vf", f"scale='if(gt(iw,ih),-2,min({MAX_SHORT_SIDE},iw))':'if(gt(iw,ih),min({MAX_SHORT_SIDE},ih),-2)'"]
+               # Se limita el lado corto: un vertical de movil (1080x1920 ya rotado) conserva su resolucion.
+               # yuv420p exige lados pares: -2 redondea el largo y trunc(.../2)*2 el corto (un 1079x1920 no falla)
+               "-vf", f"scale='if(gt(iw,ih),-2,trunc(min({MAX_SHORT_SIDE},iw)/2)*2)'"
+                      f":'if(gt(iw,ih),trunc(min({MAX_SHORT_SIDE},ih)/2)*2,-2)'"]
     if fps:
         command += ["-fps_mode", "cfr", "-r", f"{fps:.3f}"]
     # -t: un archivo sin duracion en la cabecera pasa ffprobe, pero no se procesa mas alla del limite
