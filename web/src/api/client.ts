@@ -4,18 +4,49 @@ import { ApiError, apiErrorFrom, messageFor } from './errors';
 // Same origin behind Caddy (/api is proxied to Spring); override for an API on another domain
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
+/** A request that hangs longer than this is reported as unreachable. */
+export const REQUEST_TIMEOUT_MS = 20_000;
+/** Uploads of up to 200 MB on a slow uplink need far longer than a JSON call. */
+export const UPLOAD_TIMEOUT_MS = 15 * 60_000;
+
+const unreachable = () => new ApiError(messageFor(0, null, null), 0);
+const abortError = (message: string) => new DOMException(message, 'AbortError');
+
+/** A 2xx body that is not the JSON we expect (e.g. an HTML page from a proxy) is a server error, not a crash. */
+function parseBody<T>(status: number, text: string): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError(messageFor(status, null, null), status);
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const caller = init.signal ?? undefined;
+  // Composed by hand: AbortSignal.any/timeout need Safari 17.4+, and many iPhones are older
+  const controller = new AbortController();
+  const onCallerAbort = () => controller.abort();
+  if (caller?.aborted) throw abortError('Request cancelled');
+  caller?.addEventListener('abort', onCallerAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response: Response;
+  let text: string;
   try {
     // The pwr_cid cookie identifies this browser's sessions
-    response = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init });
+    response = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init, signal: controller.signal });
+    text = await response.text();
   } catch {
-    throw new ApiError(messageFor(0, null, null), 0);
+    // Only the caller's own cancellation stays an AbortError; a timeout or network failure is "unreachable"
+    if (caller?.aborted) throw abortError('Request cancelled');
+    throw unreachable();
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener('abort', onCallerAbort);
   }
   if (!response.ok) {
-    throw apiErrorFrom(response.status, await response.text(), response.headers.get('Retry-After'));
+    throw apiErrorFrom(response.status, text, response.headers.get('Retry-After'));
   }
-  return (await response.json()) as T;
+  return parseBody<T>(response.status, text);
 }
 
 export const createSession = (exerciseType: ExerciseType) =>
@@ -27,7 +58,8 @@ export const createSession = (exerciseType: ExerciseType) =>
 
 export const listSessions = () => request<AnalysisSession[]>('/session');
 
-export const getSession = (id: number) => request<AnalysisSession>(`/session/${id}`);
+export const getSession = (id: number, signal?: AbortSignal) =>
+  request<AnalysisSession>(`/session/${id}`, { signal });
 
 /** URL of the tracked video, served inline so a <video> element can stream it. */
 export const processedVideoUrl = (sessionId: number) => `${API_BASE}/video/download/${sessionId}`;
@@ -53,22 +85,34 @@ export function uploadVideo(
   }
 
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError('Upload cancelled'));
+      return;
+    }
     const xhr = new XMLHttpRequest();
+    const onAbort = () => xhr.abort();
     xhr.open('POST', `${API_BASE}/session/${sessionId}/video`);
     xhr.withCredentials = true;
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(JSON.parse(xhr.responseText) as AnalysisSession);
+        try {
+          resolve(parseBody<AnalysisSession>(xhr.status, xhr.responseText));
+        } catch (error) {
+          reject(error);
+        }
       } else {
         reject(apiErrorFrom(xhr.status, xhr.responseText, xhr.getResponseHeader('Retry-After')));
       }
     };
-    xhr.onerror = () => reject(new ApiError(messageFor(0, null, null), 0));
-    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
-    signal?.addEventListener('abort', () => xhr.abort());
+    xhr.onerror = () => reject(unreachable());
+    xhr.ontimeout = () => reject(unreachable());
+    xhr.onabort = () => reject(abortError('Upload cancelled'));
+    xhr.onloadend = () => signal?.removeEventListener('abort', onAbort);
+    signal?.addEventListener('abort', onAbort, { once: true });
     xhr.send(form);
   });
 }
