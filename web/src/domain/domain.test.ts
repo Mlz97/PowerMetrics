@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatMetric, metricsForLift, metricValue, rank, type CommunityEntry } from './community';
-import { historyChart, homeStats, lastFinishedSession, parseCreatedAt } from './homeStats';
+import { historicCard, historyChart, homeStats, lastFinishedSession, parseCreatedAt } from './homeStats';
 import { flightTimeMs, sayersPeakPowerW } from './jumpMath';
 import { canContinue, emptyDraft, toProfile, withAge, withBodyWeight, withHeight } from './profile';
 import { summarize } from './resultSummary';
@@ -239,5 +239,25 @@ describe('session text', () => {
     expect(dayOfMonth(session)).toBe('20');
     expect(monthShort(session)).toBe('OCT');
     expect(shortDate(testSession({ createdAt: null }))).toBe('—');
+  });
+});
+
+describe('home historic card', () => {
+  const finished = testSession({ id: 3, state: 'FINISHED' });
+
+  it('shows loading instead of "no sessions" while the list has not arrived', () => {
+    expect(historicCard([], { isLoading: true, failed: false })).toEqual({ kind: 'loading' });
+  });
+
+  it('shows an error instead of "no sessions" when the list failed to load', () => {
+    expect(historicCard([], { isLoading: false, failed: true })).toEqual({ kind: 'error' });
+  });
+
+  it('is empty only once the list loaded with no finished session', () => {
+    expect(historicCard([], { isLoading: false, failed: false })).toEqual({ kind: 'empty' });
+  });
+
+  it('keeps showing the last session when a refetch fails', () => {
+    expect(historicCard([finished], { isLoading: false, failed: true })).toEqual({ kind: 'session', session: finished });
   });
 });
