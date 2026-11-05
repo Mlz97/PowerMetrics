@@ -33,6 +33,24 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [ ] **Detalle de errores de Python**: el 500 del servicio de análisis incluye el final del stderr de ffmpeg (rutas internas). Spring no lo reenvía al usuario, pero conviene no devolverlo.
 - [ ] **Las subidas rechazadas (400, 413) cuentan para el límite por IP** (las 503 de cola llena ya no): es deliberado (también gastan ancho de banda), pero un usuario que se equivoca de fichero tres veces se queda sin subidas durante una hora con el límite por defecto de 5/hora.
 
+## Avisos de la revisión por partes de `feat/pwrmetrics-web`
+
+Avisos no bloqueantes que siguen vigentes tras `fix/review-advisories` (`odd/tasks/review-advisories.md`). Detalle por parte en `PowerMetrics-worktrees/review-notes/`, fuera del repositorio.
+
+- [ ] **Dependencias que solo se arreglan con versión mayor**: vitest 2 → 5 (tinypool, `@vitest/mocker`), vite 5 → 8 (esbuild y path traversal del servidor de desarrollo) y react-router-dom 6 → 7 (redirección externa, moderada). Afectan al entorno de desarrollo salvo la de react-router.
+- [ ] **Reembolso ilimitado en 503**: mientras la cola está llena, una IP puede encadenar subidas de 200 MB porque cada 503 devuelve su token (`RateLimitFilter`). Limitar los reembolsos por ventana.
+- [ ] **Lado largo sin tope** en la normalización: un vertical enorme se procesa entero (CPU y memoria). Limitar también el lado largo.
+- [ ] **Rutas temporales fijas** (`_normalized.mp4`, `.raw.mp4`): dos análisis simultáneos del mismo vídeo chocan. Usar nombres únicos.
+- [ ] **`OSError` al recodificar el anotado** deja la salida en `.raw.mp4` y devuelve 500; solo se captura `RuntimeError`.
+- [ ] **`-fps_mode` necesita ffmpeg ≥ 5.1**: Docker trae 5.1; falla en máquinas locales con ffmpeg antiguo.
+- [ ] **Retención con borrado parcial**: si se borra el anotado y falla el original, la base de datos sigue apuntando al anotado ya borrado (`VideoRetentionJob`).
+- [ ] **Apagado del servidor**: el pool de análisis no espera a sus tareas y nada recupera las sesiones que quedan en `PROCESSING` tras un despliegue.
+- [ ] **429 sin cabeceras CORS**: solo afecta si `VITE_API_BASE` apunta a otro origen.
+- [ ] **Clientes detrás de CGNAT** comparten bucket por IP.
+- [ ] **Perfil**: los valores guardados no se acotan a los límites de los selectores (un peso corporal de 0 es posible); "83 kg class" está fijo en Inicio; `navigate(-1)` en Perfil no tiene ruta de respaldo; el redondeo del tamaño puede decir "200 MB; el límite es 200 MB".
+- [ ] **Huecos de tests**: páginas, almacenamiento del perfil, recodificación del anotado y `PWR_REQUIRE_FFMPEG` en Python, el 413 real de multipart (hoy lo lanza un mock), el test de retención que se traga la excepción, y vitest no incluye `*.test.tsx`.
+- [ ] **Legibilidad**: unas 20 sugerencias menores (constantes repetidas como el ancho de 480 px, nombres engañosos, comentarios obsoletos) listadas en las notas de la revisión.
+
 ## Prioridad media: funcionalidad y calidad de las métricas
 
 - [x] **Persistencia real.** Perfil `prod` con PostgreSQL (Docker Compose); en local sigue H2 en memoria. Los vídeos se borran a los 7 días (`VideoRetentionJob`). (561b7f0, 0ccd1c9)
