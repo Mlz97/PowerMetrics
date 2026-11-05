@@ -21,7 +21,7 @@ Branch: fix/review-advisories (on feat/pwrmetrics-web 727ec85) · Delivery: ask-
 - T5 [S6] inline — backend queue-full rollback robustness + tests — done (30b48ef), RED 2 -> GREEN 74/74
 - T6 [S7] inline — dependency bumps, lockfile regenerated — done (662b04d), 62 tests + tsc + vite build green
 - T7 [S8] inline — PENDIENTES.md — done (de2c57c)
-- T8 [S6] inline — verifier blocker-class advisory: rollback row resurrected by the session cascade — done (next commit), RED (JPA test) -> GREEN 76/76
+- T8 [S6] inline — verifier blocker-class advisory: rollback row resurrected by the session cascade — done (ef4d568), RED (JPA test) -> GREEN 76/76
 
 ## Log
 
@@ -34,3 +34,4 @@ Branch: fix/review-advisories (on feat/pwrmetrics-web 727ec85) · Delivery: ask-
 - L7 Not verified: the new ffmpeg scale expression was never run by a real ffmpeg (none installed locally); the Docker image or an iPhone test must confirm it.
 - L8 Independent verifier (scratch clones, H2 probes): S2-S8 PASS, S1 UNVERIFIED (no ffmpeg; expression judged valid), no blockers. Pre-existing at 727ec85: `videoRepository.delete(video)` is undone because loading the Video loads its AnalysisSession, whose `@OneToOne(mappedBy, cascade = ALL)` re-persists it; the retry then hits the unique key on VIDEO(SESSION_ID) (500). Fixed with a JPQL `deleteRowById` (T8); the verifier probe became `VideoServiceRollbackTest` (@SpringBootTest, H2).
 - L9 PR #5 merged feat/pwrmetrics-web into main (a783ea4) at the user's request ("Pues integra", option "PR ahora, fixes después").
+- L10 Native review of 727ec85..ef4d568 (4 lenses): approved, 9 advisories (notes: review-notes/fixes-727ec85-ef4d568.md). Two were regressions of this branch and are fixed: the regenerated lockfile had lost `resolved`/`integrity` on 78 of 149 entries (rebuilt from main's lockfile with only the three targeted upgrades, 0 missing), and the fixed 15-minute upload timeout would abort a working 200 MB upload on a ~1 Mbit/s uplink (now a 60 s stall timeout reset by progress). Rollback double-failure edge cases and the test's global purge went to PENDIENTES.
