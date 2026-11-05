@@ -49,11 +49,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return parseBody<T>(response.status, text);
 }
 
-export const createSession = (exerciseType: ExerciseType) =>
+export const createSession = (exerciseType: ExerciseType, signal?: AbortSignal) =>
   request<AnalysisSession>('/session', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ exerciseType }),
+    signal,
   });
 
 export const listSessions = () => request<AnalysisSession[]>('/session');
