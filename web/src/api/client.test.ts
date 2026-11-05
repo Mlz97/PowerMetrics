@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './errors';
-import { getSession, REQUEST_TIMEOUT_MS, uploadVideo } from './client';
+import { getSession, REQUEST_TIMEOUT_MS, UPLOAD_STALL_TIMEOUT_MS, uploadVideo } from './client';
 
 const SERVER_ERROR = 'Something went wrong on our side. Try again later.';
 const UNREACHABLE = "Can't reach PwrMetrics. Check your connection and try again.";
@@ -18,7 +18,6 @@ class FakeXhr {
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onabort: (() => void) | null = null;
-  ontimeout: (() => void) | null = null;
   onloadend: (() => void) | null = null;
   constructor() {
     FakeXhr.last = this;
@@ -39,10 +38,6 @@ class FakeXhr {
     this.status = status;
     this.responseText = body;
     this.onload?.();
-    this.onloadend?.();
-  }
-  fireTimeout() {
-    this.ontimeout?.();
     this.onloadend?.();
   }
 }
@@ -122,12 +117,27 @@ describe('uploadVideo', () => {
     expect(FakeXhr.last!.aborted).toBe(true);
   });
 
-  it('has a timeout and reports it as unreachable', async () => {
+  it('gives up when the upload stalls and reports it as unreachable', async () => {
+    vi.useFakeTimers();
     vi.stubGlobal('XMLHttpRequest', FakeXhr);
     const pending = uploadVideo(1, file(), {}, () => {}).catch((e: unknown) => e);
-    expect(FakeXhr.last!.timeout).toBeGreaterThan(0);
-    FakeXhr.last!.fireTimeout();
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS);
+    expect(FakeXhr.last!.aborted).toBe(true);
     expect(((await pending) as ApiError).message).toBe(UNREACHABLE);
+  });
+
+  it('a slow upload that keeps making progress is never cut off', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+    const pending = uploadVideo(1, file(), {}, () => {});
+    // Far longer in total than the stall timeout, but progress keeps arriving (a 200 MB set on a weak gym uplink)
+    for (let i = 1; i <= 10; i++) {
+      await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS - 1000);
+      FakeXhr.last!.upload.onprogress?.({ lengthComputable: true, loaded: i, total: 10 } as ProgressEvent);
+    }
+    expect(FakeXhr.last!.aborted).toBe(false);
+    FakeXhr.last!.respond(202, '{"id":1,"state":"PROCESSING"}');
+    await expect(pending).resolves.toMatchObject({ id: 1 });
   });
 
   it('still resolves with the session on a JSON 202', async () => {

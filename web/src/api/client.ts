@@ -6,8 +6,11 @@ const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api'
 
 /** A request that hangs longer than this is reported as unreachable. */
 export const REQUEST_TIMEOUT_MS = 20_000;
-/** Uploads of up to 200 MB on a slow uplink need far longer than a JSON call. */
-export const UPLOAD_TIMEOUT_MS = 15 * 60_000;
+/**
+ * An upload is cut off only after this long without progress: a 200 MB set on a weak gym uplink can take
+ * well over 15 minutes in total, so a fixed total timeout would abort uploads that are working.
+ */
+export const UPLOAD_STALL_TIMEOUT_MS = 60_000;
 
 const unreachable = () => new ApiError(messageFor(0, null, null), 0);
 const abortError = (message: string) => new DOMException(message, 'AbortError');
@@ -92,10 +95,19 @@ export function uploadVideo(
     }
     const xhr = new XMLHttpRequest();
     const onAbort = () => xhr.abort();
+    let stalled = false;
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    const armStallTimer = () => {
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        stalled = true;
+        xhr.abort();
+      }, UPLOAD_STALL_TIMEOUT_MS);
+    };
     xhr.open('POST', `${API_BASE}/session/${sessionId}/video`);
     xhr.withCredentials = true;
-    xhr.timeout = UPLOAD_TIMEOUT_MS;
     xhr.upload.onprogress = (event) => {
+      armStallTimer();
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };
     xhr.onload = () => {
@@ -110,10 +122,14 @@ export function uploadVideo(
       }
     };
     xhr.onerror = () => reject(unreachable());
-    xhr.ontimeout = () => reject(unreachable());
-    xhr.onabort = () => reject(abortError('Upload cancelled'));
-    xhr.onloadend = () => signal?.removeEventListener('abort', onAbort);
+    // A stall is reported like a lost connection; only the caller's own abort is a cancellation
+    xhr.onabort = () => reject(stalled ? unreachable() : abortError('Upload cancelled'));
+    xhr.onloadend = () => {
+      clearTimeout(stallTimer);
+      signal?.removeEventListener('abort', onAbort);
+    };
     signal?.addEventListener('abort', onAbort, { once: true });
     xhr.send(form);
+    armStallTimer();
   });
 }
