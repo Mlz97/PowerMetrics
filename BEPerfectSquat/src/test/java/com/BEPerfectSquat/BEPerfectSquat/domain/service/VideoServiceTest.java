@@ -197,7 +197,7 @@ public class VideoServiceTest {
         assertEquals("El servidor está analizando demasiados vídeos, inténtalo en unos minutos", ex.getMessage());
         assertEquals(AnalysisSessionState.WAITING, session.getState());
         assertEquals(null, session.getVideo());
-        verify(videoRepository).delete(any(Video.class));
+        verify(videoRepository).deleteRowById(any());
         verify(storageService).delete("uploads/video.mp4");
     }
 
@@ -221,7 +221,7 @@ public class VideoServiceTest {
         assertEquals(AnalysisSessionState.WAITING, session.getState());
         assertEquals(null, session.getVideo());
         // The file could not be deleted: its row is kept, detached from the session, so retention still purges it
-        verify(videoRepository, never()).delete(any(Video.class));
+        verify(videoRepository, never()).deleteRowById(any());
         ArgumentCaptor<Video> kept = ArgumentCaptor.forClass(Video.class);
         verify(videoRepository, times(2)).save(kept.capture());
         Video orphan = kept.getAllValues().get(1);
@@ -242,8 +242,7 @@ public class VideoServiceTest {
         when(videoRepository.save(any(Video.class))).thenAnswer(inv -> inv.getArgument(0));
         doThrow(new TaskRejectedException("queue full"))
                 .when(analysisRunner).analyze(6L, "uploads/video.mp4", ExerciseType.SQUAT, params);
-        doThrow(new DataAccessResourceFailureException("db down"))
-                .when(videoRepository).delete(any(Video.class));
+        when(videoRepository.deleteRowById(any())).thenThrow(new DataAccessResourceFailureException("db down"));
 
         assertThrows(AnalysisBusyException.class, () -> videoService.saveVideo(6L, OWNER, file, params));
 

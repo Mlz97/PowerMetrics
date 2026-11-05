@@ -82,7 +82,6 @@ export function lastFinishedSession(sessions: AnalysisSession[]): AnalysisSessio
   return finished.reduce<AnalysisSession | null>((best, s) => (best === null || timeOf(s) > timeOf(best) ? s : best), null);
 }
 
-/** Finished sessions of one lift, newest first. */
 /** What Home's "Historic" card shows: "No sessions yet" only once the list really loaded empty. */
 export type HistoricCard =
   | { kind: 'loading' }
@@ -98,6 +97,7 @@ export function historicCard(sessions: AnalysisSession[], query: { isLoading: bo
   return { kind: 'empty' };
 }
 
+/** Finished sessions of one lift, newest first. */
 export const sessionsOf = (sessions: AnalysisSession[], lift: ExerciseType): AnalysisSession[] =>
   finishedOf(sessions, lift).sort((a, b) => timeOf(b) - timeOf(a));
 

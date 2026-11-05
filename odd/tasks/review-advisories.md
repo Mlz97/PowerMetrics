@@ -20,7 +20,8 @@ Branch: fix/review-advisories (on feat/pwrmetrics-web 727ec85) · Delivery: ask-
 - T4 [S5] inline — Home loading/error states — done (dbf4a30), RED 4 -> GREEN 62
 - T5 [S6] inline — backend queue-full rollback robustness + tests — done (30b48ef), RED 2 -> GREEN 74/74
 - T6 [S7] inline — dependency bumps, lockfile regenerated — done (662b04d), 62 tests + tsc + vite build green
-- T7 [S8] inline — PENDIENTES.md — done (this commit)
+- T7 [S8] inline — PENDIENTES.md — done (de2c57c)
+- T8 [S6] inline — verifier blocker-class advisory: rollback row resurrected by the session cascade — done (next commit), RED (JPA test) -> GREEN 76/76
 
 ## Log
 
@@ -31,3 +32,5 @@ Branch: fix/review-advisories (on feat/pwrmetrics-web 727ec85) · Delivery: ask-
 - L5 T5: when the rejected upload's file cannot be deleted, its Video row is kept with `session = null` so VideoRetentionJob still purges the file; the session is saved as WAITING in a `finally`.
 - L6 T6: `@napi-rs/lzma-linux-x64-gnu` is a declared optionalDependency of rollup 4.66.0 in the npm registry manifest, so the lockfile advisory was a false alarm. Added react-router-dom 6.28.0 -> 6.30.6 (high, production XSS via open redirect) beyond S7; the remaining audit findings need major upgrades and are listed in PENDIENTES.
 - L7 Not verified: the new ffmpeg scale expression was never run by a real ffmpeg (none installed locally); the Docker image or an iPhone test must confirm it.
+- L8 Independent verifier (scratch clones, H2 probes): S2-S8 PASS, S1 UNVERIFIED (no ffmpeg; expression judged valid), no blockers. Pre-existing at 727ec85: `videoRepository.delete(video)` is undone because loading the Video loads its AnalysisSession, whose `@OneToOne(mappedBy, cascade = ALL)` re-persists it; the retry then hits the unique key on VIDEO(SESSION_ID) (500). Fixed with a JPQL `deleteRowById` (T8); the verifier probe became `VideoServiceRollbackTest` (@SpringBootTest, H2).
+- L9 PR #5 merged feat/pwrmetrics-web into main (a783ea4) at the user's request ("Pues integra", option "PR ahora, fixes después").

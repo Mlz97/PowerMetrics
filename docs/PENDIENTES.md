@@ -45,6 +45,7 @@ Avisos no bloqueantes que siguen vigentes tras `fix/review-advisories` (`odd/tas
 - [ ] **`-fps_mode` necesita ffmpeg ≥ 5.1**: Docker trae 5.1; falla en máquinas locales con ffmpeg antiguo.
 - [ ] **Retención con borrado parcial**: si se borra el anotado y falla el original, la base de datos sigue apuntando al anotado ya borrado (`VideoRetentionJob`).
 - [ ] **Apagado del servidor**: el pool de análisis no espera a sus tareas y nada recupera las sesiones que quedan en `PROCESSING` tras un despliegue.
+- [ ] **Un 429 al consultar el estado del análisis** se trata como fallo definitivo, no como transitorio (`web/src/hooks/analysisRun.ts`).
 - [ ] **429 sin cabeceras CORS**: solo afecta si `VITE_API_BASE` apunta a otro origen.
 - [ ] **Clientes detrás de CGNAT** comparten bucket por IP.
 - [ ] **Perfil**: los valores guardados no se acotan a los límites de los selectores (un peso corporal de 0 es posible); "83 kg class" está fijo en Inicio; `navigate(-1)` en Perfil no tiene ruta de respaldo; el redondeo del tamaño puede decir "200 MB; el límite es 200 MB".

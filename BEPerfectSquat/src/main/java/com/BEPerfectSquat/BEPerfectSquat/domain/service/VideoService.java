@@ -91,7 +91,7 @@ public class VideoService {
                 videoRepository.save(video);
                 return;
             }
-            videoRepository.delete(video);
+            videoRepository.deleteRowById(video.getId());
         } catch (RuntimeException rollbackError) {
             // El cliente debe recibir el 503, no un 500; el fichero ya no existe o queda registrado arriba
             log.error("Could not roll back the video row of rejected upload {}", localFilePath, rollbackError);
