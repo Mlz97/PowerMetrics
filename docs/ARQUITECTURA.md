@@ -214,7 +214,7 @@ Sin ffmpeg en local el análisis funciona con el vídeo original, pero los HEVC 
 
 | Módulo | Comando | Notas |
 |---|---|---|
-| Backend | `cd BEPerfectSquat && ./mvnw test` | El `pom.xml` fija `-Dnet.bytebuddy.experimental=true` en el `argLine` para que Mockito funcione con JDK 25 |
+| Backend | `cd BEPerfectSquat && ./mvnw test` | El `pom.xml` fija `byte-buddy.version` a 1.17.6 para que Mockito funcione con JDK 25, sin flags |
 | Python | `cd PYAnalysisService && .venv/Scripts/python -m unittest discover -s tests` | Lógica pura (`depth.py`, `jump_metrics.py`, `video_normalizer.py`) y contrato (`models.py`); necesita `pydantic` en el venv, no MediaPipe; los tests con ffmpeg real se saltan si no hay `ffmpeg` y `ffprobe` |
 | Web | `cd web && npm test` (y `npm run build`, que también comprueba tipos) | Vitest sobre la lógica de dominio y el API |
 | App | Android Studio | Solo existen los tests de ejemplo |
