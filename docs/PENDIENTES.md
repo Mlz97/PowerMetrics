@@ -30,7 +30,7 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [ ] **Sesiones sin propietario**: las creadas antes del cambio tienen `owner_id` nulo y nadie las ve. En local da igual (H2 en memoria); si alguna base de datos ya tenía datos, asignarlas o borrarlas.
 - [ ] **IP real detrás de Caddy**: el límite por IP confía en que Caddy sobrescriba el `X-Forwarded-For` del cliente y en que Tomcat trate la red de Docker (172.16/12) como proxy interno. Son los valores por defecto de ambos, pero nada del repositorio los fija.
 - [ ] **IPv6 y límite por IP**: los buckets van por dirección completa; quien controle un /64 puede rotar direcciones. Agrupar IPv6 por prefijo si aparece abuso.
-- [x] **Detalle de errores de Python**: el 500 del servicio de análisis devuelve solo `Analysis failed`; el stderr de ffmpeg queda en el log. (sin commit)
+- [x] **Detalle de errores de Python**: el 500 del servicio de análisis devuelve solo `Analysis failed`; el stderr de ffmpeg queda en el log. (ecbb6ce)
 - [ ] **Las subidas rechazadas (400, 413) cuentan para el límite por IP** (las 503 de cola llena ya no): es deliberado (también gastan ancho de banda), pero un usuario que se equivoca de fichero tres veces se queda sin subidas durante una hora con el límite por defecto de 5/hora.
 
 ## Avisos de la revisión por partes de `feat/pwrmetrics-web`
@@ -39,9 +39,9 @@ Avisos no bloqueantes que siguen vigentes tras `fix/review-advisories` (`odd/tas
 
 - [ ] **Dependencias que solo se arreglan con versión mayor**: vitest 2 → 5 (tinypool, `@vitest/mocker`), vite 5 → 8 (esbuild y path traversal del servidor de desarrollo) y react-router-dom 6 → 7 (redirección externa, moderada). Afectan al entorno de desarrollo salvo la de react-router.
 - [ ] **Reembolso ilimitado en 503**: mientras la cola está llena, una IP puede encadenar subidas de 200 MB porque cada 503 devuelve su token (`RateLimitFilter`). Limitar los reembolsos por ventana.
-- [x] **Lado largo sin tope** en la normalización: ahora se limita a 1920 px (y el corto a 1080), sin ampliar nunca. Expresión probada con tests, no con un ffmpeg real. (sin commit)
-- [x] **Rutas temporales fijas** (`_normalized.mp4`, `.raw.mp4`): llevan un sufijo aleatorio por análisis. (sin commit)
-- [x] **`OSError` al recodificar el anotado**: se captura igual que `RuntimeError` y se conserva el mp4v. (sin commit)
+- [x] **Lado largo sin tope** en la normalización: ahora se limita a 1920 px (y el corto a 1080), sin ampliar nunca. Expresión probada con tests, no con un ffmpeg real. (ecbb6ce)
+- [x] **Rutas temporales fijas** (`_normalized.mp4`, `.raw.mp4`): llevan un sufijo aleatorio por análisis. (ecbb6ce)
+- [x] **`OSError` al recodificar el anotado**: se captura igual que `RuntimeError` y se conserva el mp4v. (ecbb6ce)
 - [ ] **`-fps_mode` necesita ffmpeg ≥ 5.1**: Docker trae 5.1; falla en máquinas locales con ffmpeg antiguo.
 - [ ] **Retención con borrado parcial**: si se borra el anotado y falla el original, la base de datos sigue apuntando al anotado ya borrado (`VideoRetentionJob`).
 - [ ] **Doble fallo al deshacer una subida rechazada**: si falla el borrado de la fila (`deleteRowById`) tras borrar el fichero, o falla el `save` de la fila huérfana, la fila queda ligada a la sesión y el reintento choca con la clave única de `VIDEO(SESSION_ID)` (500). Requiere dos fallos seguidos de base de datos.
