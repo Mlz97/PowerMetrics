@@ -14,6 +14,7 @@ import {
 } from '../domain/profile';
 import { formatBodyWeight, type WeightUnit } from '../domain/units';
 import { useProfile } from '../hooks/ProfileContext';
+import { paths } from '../routes';
 
 /** "Let's get to know you": name, age, units, sex, bodyweight and height. */
 export function ProfileView({
@@ -145,7 +146,7 @@ export function ProfilePage() {
         const next = toProfile(draft);
         if (next) {
           setProfile(next);
-          navigate('/', { replace: true });
+          navigate(paths.home, { replace: true });
         }
       }}
     />

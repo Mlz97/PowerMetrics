@@ -10,6 +10,7 @@ import type { ExerciseType } from '../domain/types';
 import { formatWeight } from '../domain/units';
 import { isBusy, useAnalysis, type AnalysisState } from '../hooks/AnalysisContext';
 import { useProfile } from '../hooks/ProfileContext';
+import { historyPath } from '../routes';
 
 const SQUAT_TIPS = [
   'Film side-on, 2–3 m from the bar.',
@@ -136,7 +137,7 @@ export function AnalyzePage({ profile }: { profile: UserProfile }) {
       onOpenHistory={() => {
         const analyzed = state.exerciseType;
         clear();
-        navigate(`/history?lift=${analyzed}`);
+        navigate(historyPath(analyzed));
       }}
     />
   );

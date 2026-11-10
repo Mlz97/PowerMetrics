@@ -33,6 +33,13 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [x] **Detalle de errores de Python**: el 500 del servicio de análisis devuelve solo `Analysis failed`; el stderr de ffmpeg queda en el log. (ecbb6ce)
 - [ ] **Las subidas rechazadas (400, 413) cuentan para el límite por IP** (las 503 de cola llena ya no): es deliberado (también gastan ancho de banda), pero un usuario que se equivoca de fichero tres veces se queda sin subidas durante una hora con el límite por defecto de 5/hora.
 
+## Landing (`odd/tasks/landing-integration.md`)
+
+- [ ] **Revisar la landing en un navegador** contra la original (`powermetrics-web/`): se portó de Tailwind a CSS a mano y solo se ha comprobado que compila.
+- [ ] **Google Fonts**: la web carga Archivo y JetBrains Mono desde Google, que recibe la IP de cada visitante (dato personal en la UE). Alojar las fuentes en el propio servidor antes de publicar.
+- [ ] **Datos de ejemplo**: las cifras y el ranking de la landing son inventados; los enlaces de privacidad, términos y contacto apuntan a `#faq` y el de GitHub a `https://github.com`.
+- [ ] **Marca**: la landing dice "POWERMETRICS" y la app "PwrMetrics". Unificar.
+
 ## Avisos de la revisión por partes de `feat/pwrmetrics-web`
 
 Avisos no bloqueantes que siguen vigentes tras `fix/review-advisories` (`odd/tasks/review-advisories.md`). Detalle por parte en `PowerMetrics-worktrees/review-notes/`, fuera del repositorio.

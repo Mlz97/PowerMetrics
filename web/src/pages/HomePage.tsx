@@ -12,6 +12,7 @@ import { isJump, type ExerciseType } from '../domain/types';
 import { formatBodyWeight, formatInt, formatWeight, formatWeightNumber } from '../domain/units';
 import { useProfile } from '../hooks/ProfileContext';
 import { useSessions } from '../hooks/useSessions';
+import { paths } from '../routes';
 
 interface Tile {
   label: string;
@@ -91,7 +92,7 @@ export function HomeView({
             Ready to train, {profile.name}?
           </h1>
         </div>
-        <Link to="/profile" className="avatar" style={{ background: 'var(--pm-text)', color: 'var(--pm-background)', textDecoration: 'none' }} aria-label="Edit profile">
+        <Link to={paths.profile} className="avatar" style={{ background: 'var(--pm-text)', color: 'var(--pm-background)', textDecoration: 'none' }} aria-label="Edit profile">
           {profile.name.slice(0, 1).toUpperCase()}
         </Link>
       </header>
@@ -217,9 +218,9 @@ export function HomePage({ profile }: { profile: UserProfile }) {
       historic={historicCard(sessions, { isLoading, failed: isError })}
       statsLift={statsLift}
       onStatsLiftChange={setStatsLift}
-      onAnalyze={() => navigate('/analyze')}
-      onHistory={() => navigate('/history')}
-      onCommunity={() => navigate('/community')}
+      onAnalyze={() => navigate(paths.analyze)}
+      onHistory={() => navigate(paths.history)}
+      onCommunity={() => navigate(paths.community)}
     />
   );
 }
