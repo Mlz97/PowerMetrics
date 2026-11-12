@@ -1,0 +1,25 @@
+# Squat: 45º camera and per-rep velocity on the video
+
+Make the squat analysis robust to videos filmed at 45º, report real velocity in m/s using the user's height, and draw each rep's velocity on the annotated video.
+Branch: `fix/review-advisories`. Sample videos: `PYAnalysisService/samples/` (gitignored, never committed).
+
+## Specs
+
+- S1: "Se puede ajustar el video para que pille mejor el modelo cuando el video está a 45º en vez de grabado de lateral?" — decision: "Ángulos en 3D + refactor con tests (recomendado)": knee/hip angles and depth come from MediaPipe `pose_world_landmarks` (3D, metres), with 2D aspect-corrected image landmarks only as fallback; a more precise model; a side choice that does not flip frame to frame; the rep logic moves out of the frame loop into a pure module with unit tests (as `jump_metrics.py`). Side-on videos must keep working.
+- S2: "Quiero añadir también la velocidad de la repetición en el video" — decision: "m/s reales con tu altura (recomendado)": per-rep concentric velocity in m/s = vertical displacement of the bar proxy (shoulder) from the bottom of the rep to lockout, converted with a pixel→metre scale from the user's height (`jump_metrics.meters_per_pixel`), divided by the ascent time. The squat analysis receives `heightCm` (the API already forwards it). Without a height, velocity is null (never 1/s mixed with m/s). `concentricVelocity` / `avgConcentricVelocity` change meaning from 1/s to m/s: every consumer that labels them "1/s" switches to "m/s".
+- S3: decision: "Última rep, fija hasta la siguiente": the annotated video shows the last finished rep, e.g. "REP 3 · 0.52 m/s", large, until the next rep finishes.
+- S4: decision: "Sí, de lado y a 45º": thresholds are tuned against the user's real videos in `PYAnalysisService/samples/` once provided.
+
+## Tasks
+
+- T1 [S1] Pure squat module (angles from world landmarks with fallback, stable side, state machine, depth) + tests; analyzer uses it; model complexity 2 — gentle-ai-worker — commit: pending
+- T2 [S2, S3] Velocity in m/s from shoulder displacement and height; `heightCm` reaches the squat analyzer; overlay of the last rep — gentle-ai-worker (after T1) — commit: pending
+- T3 [S2] Web: send the profile height for squats, "1/s" → "m/s" labels (app pages, resultSummary, landing analyze screen) — inline — commit: pending
+- T4 [S4] Tune thresholds with the sample videos — blocked on videos — commit: pending
+- T5 [S1-S4] Docs (ARQUITECTURA algorithm and velocity, PENDIENTES "Velocidad real") — inline — commit: pending
+
+## Log
+
+- L1: "Se puede ajustar el video para que pille mejor el modelo cuando el video está a 45º en vez de grabado de lateral? Quiero añadir también la velocidad de la repetición en el video"
+- L2: Decisions (ask_user_question): 45º "Ángulos en 3D + refactor con tests (recomendado)"; unit "m/s reales con tu altura (recomendado)"; video "Última rep, fija hasta la siguiente"; samples "Sí, de lado y a 45º".
+- L3: Exploration (gentle-ai-explore): angles are 2D on normalized coords without aspect correction (squat_analyzer.py:39-51, 140-141); side chosen per frame by visibility, no hysteresis (:111-137); thresholds 150/160/+15 hard-coded (:157, :192, :206); velocity = 1/ascent time (:171-172); depth `hip_y > knee_y` (depth.py:10); `main.py:29-33` does not pass heightCm to the squat analyzer; single-pass drawing, rep velocity known at :172 before the overlay (:213-218); no squat-analyzer tests.
