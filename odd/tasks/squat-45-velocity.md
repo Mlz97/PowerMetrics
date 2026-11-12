@@ -14,8 +14,8 @@ Branch: `fix/review-advisories`. Sample videos: `PYAnalysisService/samples/` (gi
 
 - T1 [S1] Pure squat module (angles from world landmarks with fallback, stable side, state machine, depth) + tests; analyzer uses it; model complexity 2 — gentle-ai-worker — commit: pending
 - T2 [S2, S3] Velocity in m/s from shoulder displacement and height; `heightCm` reaches the squat analyzer; overlay of the last rep — gentle-ai-worker (after T1) — commit: pending
-- T3 [S2] Web: send the profile height for squats, "1/s" → "m/s" labels (app pages, resultSummary, landing analyze screen) — inline — commit: pending
-- T4 [S4] Tune thresholds with the sample videos — blocked on videos — commit: pending
+- T3 [S2] Web: send the profile height for squats, "1/s" → "m/s" labels (app pages, resultSummary, landing analyze screen) — inline — done, uncommitted (waiting for T2 to commit together)
+- T4 [S4] Tune thresholds with the sample videos — 45º sample available (L4), side-on sample pending — commit: pending
 - T5 [S1-S4] Docs (ARQUITECTURA algorithm and velocity, PENDIENTES "Velocidad real") — inline — commit: pending
 
 ## Log
@@ -23,3 +23,6 @@ Branch: `fix/review-advisories`. Sample videos: `PYAnalysisService/samples/` (gi
 - L1: "Se puede ajustar el video para que pille mejor el modelo cuando el video está a 45º en vez de grabado de lateral? Quiero añadir también la velocidad de la repetición en el video"
 - L2: Decisions (ask_user_question): 45º "Ángulos en 3D + refactor con tests (recomendado)"; unit "m/s reales con tu altura (recomendado)"; video "Última rep, fija hasta la siguiente"; samples "Sí, de lado y a 45º".
 - L3: Exploration (gentle-ai-explore): angles are 2D on normalized coords without aspect correction (squat_analyzer.py:39-51, 140-141); side chosen per frame by visibility, no hysteresis (:111-137); thresholds 150/160/+15 hard-coded (:157, :192, :206); velocity = 1/ascent time (:171-172); depth `hip_y > knee_y` (depth.py:10); `main.py:29-33` does not pass heightCm to the squat analyzer; single-pass drawing, rep velocity known at :172 before the overlay (:213-218); no squat-analyzer tests.
+- L4: User ground truth for videoTest/WhatsApp Video 2026-05-15 at 20.30.40.mp4: "este video es a 45º"; "Son 2 repes, pero no he cortado el unrack y lo cuenta como una repe"; "190kg y 178cm". No side-on sample yet: "Ahora no tengo otro vídeo, ya lo haremos". Target: totalReps 2, validReps 2, unrack ignored.
+- L5: User: "Busca un buen sitio donde remarcar que las repeticiones se cuentan cuando la cadera rompe la paralela de la rodilla, normativa ipf" -> done (uncommitted, in web/src with T3): first squat tip in /analizar (ES/EN) and /app/analyze, first landing FAQ item. Note: the analyzer compares joint centres (hip centre below knee centre), stricter than IPF (hip crease below top of knee).
+- L6: Session closed for the day; services stopped. Worker task mwe40nts-2-2pf1 (T1+T2) asked to wrap up with green tests. Resume: read this file, `git status`, check PYAnalysisService changes, run Python tests and the 45º sample (target 2/2, unrack ignored, weight 190, height 178), then commit T1-T3 together; T4 waits for a side-on sample; then switch the "Graba de lado" tips to "de lado o a 45º" if the sample passes.
