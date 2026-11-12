@@ -10,7 +10,8 @@ import { HistoryRoute } from './pages/HistoryPage';
 import { HomeRoute } from './pages/HomePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { WelcomePage } from './pages/WelcomePage';
-import { LandingPage } from './landing/LandingPage';
+import { AnalyzeScreen } from './landing/AnalyzeScreen';
+import { LandingLayout, LandingPage } from './landing/LandingPage';
 import { paths } from './routes';
 
 const queryClient = new QueryClient({
@@ -30,7 +31,10 @@ export function App() {
         <AnalysisProvider>
           <BrowserRouter>
             <Routes>
-              <Route path={paths.landing} element={<LandingPage />} />
+              <Route element={<LandingLayout />}>
+                <Route path={paths.landing} element={<LandingPage />} />
+                <Route path={paths.landingAnalyze} element={<AnalyzeScreen />} />
+              </Route>
               <Route path={paths.welcome} element={<WelcomePage />} />
               <Route path={paths.profile} element={<ProfilePage />} />
               <Route

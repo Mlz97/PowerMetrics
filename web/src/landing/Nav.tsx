@@ -4,7 +4,18 @@ import type { Copy } from './copy';
 import type { Lang } from './content';
 import { Logo, Segmented } from './ui';
 
-export function Nav({ t, lang, setLang }: { t: Copy; lang: Lang; setLang: (lang: Lang) => void }) {
+export function Nav({
+  t,
+  lang,
+  setLang,
+  minimal = false,
+}: {
+  t: Copy;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+  /** Outside the landing: only the logo and the language switch */
+  minimal?: boolean;
+}) {
   const links: [string, string][] = [
     ['#how', t.nav.how],
     ['#metrics', t.nav.metrics],
@@ -14,16 +25,18 @@ export function Nav({ t, lang, setLang }: { t: Copy; lang: Lang; setLang: (lang:
   return (
     <header className="lp-nav">
       <div className="lp-container lp-nav__inner">
-        <a href="#top" className="lp-nav__home">
+        <Link to={paths.landing} className="lp-nav__home">
           <Logo />
-        </a>
-        <nav aria-label={t.meta.navLabel} className="lp-nav__links">
-          {links.map(([href, label]) => (
-            <a key={href} href={href}>
-              {label}
-            </a>
-          ))}
-        </nav>
+        </Link>
+        {!minimal && (
+          <nav aria-label={t.meta.navLabel} className="lp-nav__links">
+            {links.map(([href, label]) => (
+              <a key={href} href={`/${href}`}>
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
         <div className="lp-nav__actions">
           <Segmented
             size="sm"
@@ -36,9 +49,11 @@ export function Nav({ t, lang, setLang }: { t: Copy; lang: Lang; setLang: (lang:
               { value: 'en', label: 'EN' },
             ]}
           />
-          <Link to={paths.home} className="lp-btn lp-btn--nav">
-            {t.nav.cta}
-          </Link>
+          {!minimal && (
+            <Link to={paths.landingAnalyze} className="lp-btn lp-btn--nav">
+              {t.nav.cta}
+            </Link>
+          )}
         </div>
       </div>
     </header>

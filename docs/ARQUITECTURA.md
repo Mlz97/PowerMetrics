@@ -177,9 +177,9 @@ SPA en React + Vite + TypeScript, misma interfaz y textos (en inglés) que la ap
 | Estado | `src/hooks` | `AnalysisContext` (crear sesión → subir → polling cada 2 s, máx. 10 min) vive por encima de las pestañas; `ProfileContext` guarda el perfil en `localStorage`; `useSessions` con TanStack Query |
 | Componentes | `src/components/{atoms,molecules,organisms}` | Presentacionales, sin llamadas al API |
 | Páginas | `src/pages` | Cada página es un contenedor (`XPage`) que conecta hooks con su vista pura (`XView`) |
-| Landing | `src/landing`, `src/styles/landing.css` | Página pública en `/`, en español e inglés (idioma del navegador, guardado en `localStorage` como `pm-lang`). Textos y datos de ejemplo en `content.ts`; clases con prefijo `lp-` sobre los tokens `--pm-*` |
+| Landing | `src/landing`, `src/styles/landing.css` | Página pública en `/`, en español e inglés (idioma del navegador, guardado en `localStorage` como `pm-lang`). Textos y datos de ejemplo en `content.ts`; clases con prefijo `lp-` sobre los tokens `--pm-*`. `AnalyzeScreen` (`/analizar`, estilos en `analyze.css`) es el análisis público sin perfil: reutiliza `runAnalysis` y el cliente real, y `analyzeResult.ts` convierte la sesión en lo que muestra el panel |
 
-Rutas (`src/routes.ts`): la landing está en `/` y la app, en español, bajo `/app` (`/app/welcome`, `/app/profile`, `/app/analyze`, `/app/history`, `/app/community`). Cualquier otra ruta vuelve a `/`.
+Rutas (`src/routes.ts`): la landing está en `/`, su pantalla de análisis en `/analizar` (los botones de la landing llevan ahí) y la app bajo `/app` (`/app/welcome`, `/app/profile`, `/app/analyze`, `/app/history`, `/app/community`). Cualquier otra ruta vuelve a `/`.
 
 El API se llama en `/api` (en desarrollo, el proxy de Vite lo reenvía a `localhost:8080`; en producción, Caddy). `VITE_API_BASE` lo cambia si el API está en otro dominio.
 

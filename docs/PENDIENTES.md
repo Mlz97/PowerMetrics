@@ -39,6 +39,11 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [ ] **Google Fonts**: la web carga Archivo y JetBrains Mono desde Google, que recibe la IP de cada visitante (dato personal en la UE). Alojar las fuentes en el propio servidor antes de publicar.
 - [ ] **Datos de ejemplo**: las cifras y el ranking de la landing son inventados; los enlaces de privacidad, términos y contacto apuntan a `#faq` y el de GitHub a `https://github.com`.
 - [ ] **Marca**: la landing dice "POWERMETRICS" y la app "PwrMetrics". Unificar.
+- [ ] **`/analizar` sin probar con un vídeo real**: compila y la lógica tiene tests, pero no se ha subido ningún vídeo desde esa pantalla.
+- [ ] **Métricas de `/analizar` que no existen en el API**: la potencia de la sentadilla (la pantalla original la calculaba con la carga) no se muestra, y la velocidad sale en "1/s" (ver *Velocidad real*); los ejemplos de la landing siguen hablando de m/s. Las fases "En cola" y "Calculando métricas" tampoco existen: se muestra el % de subida y después una barra indeterminada.
+- [ ] **Salto en `/analizar` sin peso corporal**: la pantalla no lo pide, así que el API no calcula la potencia del salto.
+- [ ] **Errores en `/analizar`**: cualquier fallo muestra el mensaje genérico; los motivos concretos del API (429, 503, 413) están en inglés en `errors.ts` y no se enseñan.
+- [ ] **Acceso a `/app`**: ningún botón de la landing lleva ya a la app (historial, comunidad, perfil); solo se llega escribiendo la URL.
 
 ## Avisos de la revisión por partes de `feat/pwrmetrics-web`
 

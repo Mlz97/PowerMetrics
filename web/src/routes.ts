@@ -3,6 +3,8 @@ const APP = '/app';
 
 export const paths = {
   landing: '/',
+  /** Public analysis screen of the landing (no profile needed) */
+  landingAnalyze: '/analizar',
   home: APP,
   analyze: `${APP}/analyze`,
   history: `${APP}/history`,

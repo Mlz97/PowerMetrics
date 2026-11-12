@@ -15,7 +15,7 @@ export function FinalCta({ t }: { t: Copy }) {
             <h2 className="lp-final__title">{c.title}</h2>
             <p className="lp-final__body">{c.body}</p>
           </div>
-          <Link to={paths.home} className="lp-btn lp-btn--dark">
+          <Link to={paths.landingAnalyze} className="lp-btn lp-btn--dark">
             {c.button} <span aria-hidden="true">→</span>
           </Link>
         </div>

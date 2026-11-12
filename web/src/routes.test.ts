@@ -17,6 +17,10 @@ describe('routes', () => {
     });
   });
 
+  it('serves the public analysis screen next to the landing', () => {
+    expect(paths.landingAnalyze).toBe('/analizar');
+  });
+
   it('links the history filtered by lift', () => {
     expect(historyPath('SQUAT')).toBe('/app/history?lift=SQUAT');
   });

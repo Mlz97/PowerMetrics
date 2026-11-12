@@ -16,7 +16,7 @@ export function Hero({ t }: { t: Copy }) {
           <h1 className="lp-hero__title">{h.title}</h1>
           <p className="lp-hero__body">{h.body}</p>
           <div className="lp-hero__ctas">
-            <Link to={paths.home} className="lp-btn lp-btn--primary">
+            <Link to={paths.landingAnalyze} className="lp-btn lp-btn--primary">
               {h.cta} <span aria-hidden="true">→</span>
             </Link>
             <a href="#metrics" className="lp-btn lp-btn--ghost">
