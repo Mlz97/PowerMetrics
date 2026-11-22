@@ -36,7 +36,8 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 
 - [ ] **Revisar la landing en un navegador** contra la original (`powermetrics-web/`): se portó de Tailwind a CSS a mano y solo se ha comprobado que compila.
 - [ ] **Google Fonts**: la web carga Archivo y JetBrains Mono desde Google, que recibe la IP de cada visitante (dato personal en la UE). Alojar las fuentes en el propio servidor antes de publicar.
-- [ ] **Datos de ejemplo**: las cifras y el ranking de la landing son inventados; los enlaces de privacidad, términos y contacto apuntan a `#faq` y el de GitHub a `https://github.com`.
+- [x] **Datos de ejemplo**: el ranking inventado se sustituye por un aviso de "se actualizará cuando haya suficientes datos"; se quitan "< 30 s por vídeo" y "en segundos" (un vídeo real tarda minutos) y las menciones a publicar en el ranking. Las gráficas del hero y de Métricas siguen siendo una serie de ejemplo que ilustra el resultado.
+- [ ] **Enlaces del pie**: privacidad, términos y contacto apuntan a `#faq` y el de GitHub a `https://github.com`.
 - [ ] **Marca**: la landing dice "POWERMETRICS" y la app "PwrMetrics". Unificar.
 - [ ] **`/analizar` sin probar con un vídeo real**: compila y la lógica tiene tests, pero no se ha subido ningún vídeo desde esa pantalla.
 - [ ] **Métricas de `/analizar` que no existen en el API**: la potencia de la sentadilla (la pantalla original la calculaba con la carga) no se muestra, y la velocidad sale en "1/s" (ver *Velocidad real*); los ejemplos de la landing siguen hablando de m/s. Las fases "En cola" y "Calculando métricas" tampoco existen: se muestra el % de subida y después una barra indeterminada.

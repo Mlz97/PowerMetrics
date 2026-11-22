@@ -56,14 +56,14 @@ export function LandingLayout() {
 }
 
 export function LandingPage() {
-  const { t, lang } = useLandingCopy();
+  const { t } = useLandingCopy();
   return (
     <main>
       <Hero t={t} />
       <Strip t={t} />
       <HowItWorks t={t} />
       <Metrics t={t} />
-      <Community t={t} lang={lang} />
+      <Community t={t} />
       <Faq t={t} />
       <FinalCta t={t} />
     </main>

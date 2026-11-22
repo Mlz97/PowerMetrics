@@ -1,42 +1,12 @@
 // Todos los textos de la landing en ES/EN.
-// Las cifras y nombres son datos de ejemplo hasta conectar la API real.
+// Las gráficas del hero y de Métricas son una serie de ejemplo que ilustra el resultado.
+// No hay cifras de comunidad: los rankings se publicarán cuando haya datos reales suficientes.
 
 export const SQUAT_REPS = [0.62, 0.59, 0.56, 0.52, 0.47]; // m/s por rep (140 kg)
 export const JUMPS = [38.4, 41.2, 40.1, 39.6, 37.9]; // cm por salto
 
-export const BOARD = [
-  { name: 'Lucía Martín', kg: 185, mv: 0.41, w: 1870, cm: 52.3, jw: 4420 },
-  { name: 'Diego Romero', kg: 180, mv: 0.44, w: 1960, cm: 49.8, jw: 4310 },
-  { name: 'Sara Gil', kg: 172.5, mv: 0.47, w: 1905, cm: 47.1, jw: 3980 },
-  { name: 'Pablo Ortega', kg: 170, mv: 0.39, w: 1720, cm: 50.6, jw: 4510 },
-  { name: 'Nerea Vidal', kg: 165, mv: 0.49, w: 1890, cm: 46.2, jw: 3870 },
-];
-export type Athlete = { kg: number; mv: number; w: number; cm: number; jw: number };
-export type MetricId = keyof Athlete;
 export type Lift = 'squat' | 'jump';
 export type Lang = 'es' | 'en';
-export type BoardMetric = {
-  id: MetricId;
-  es: string;
-  en: string;
-  main: (r: Athlete) => string;
-  sub: (r: Athlete) => string;
-};
-
-export const ME: Athlete = { kg: 140, mv: 0.55, w: 1610, cm: 41.2, jw: 3640 };
-export const MY_RANK: Record<MetricId, number> = { kg: 214, mv: 38, w: 121, cm: 96, jw: 133 };
-
-export const METRICS: Record<Lift, BoardMetric[]> = {
-  squat: [
-    { id: 'kg', es: 'Carga', en: 'Load', main: (r) => `${r.kg} kg`, sub: (r) => `${r.mv.toFixed(2)} m/s · ${r.w} W` },
-    { id: 'mv', es: 'Vel. media', en: 'Mean vel.', main: (r) => `${r.mv.toFixed(2)} m/s`, sub: (r) => `${r.kg} kg · ${r.w} W` },
-    { id: 'w', es: 'Potencia', en: 'Power', main: (r) => `${r.w} W`, sub: (r) => `${r.kg} kg · ${r.mv.toFixed(2)} m/s` },
-  ],
-  jump: [
-    { id: 'cm', es: 'Altura', en: 'Height', main: (r) => `${r.cm.toFixed(1)} cm`, sub: (r) => `${r.jw} W` },
-    { id: 'jw', es: 'Potencia', en: 'Power', main: (r) => `${r.jw} W`, sub: (r) => `${r.cm.toFixed(1)} cm` },
-  ],
-};
 
 export const CONTENT = {
   es: {
@@ -46,7 +16,7 @@ export const CONTENT = {
     hero: {
       tag: 'VBT · ANÁLISIS POR VÍDEO',
       title: 'Cada rep,\nmedida.',
-      body: 'Sube el vídeo de tu sentadilla o salto vertical y obtén velocidad, potencia y pérdida de velocidad en segundos. Sin encoders ni sensores: solo tu móvil.',
+      body: 'Sube el vídeo de tu sentadilla o salto vertical y obtén velocidad, potencia y pérdida de velocidad rep a rep. Sin encoders ni sensores: solo tu móvil.',
       cta: 'Analiza tu sentadilla',
       cta2: 'Ver métricas',
       note: 'SIN SENSORES · SOLO TU MÓVIL',
@@ -62,7 +32,7 @@ export const CONTENT = {
     strip: {
       label: 'Resumen',
       items: [
-        { v: '< 30 s', k: 'Por vídeo analizado' },
+        { v: 'm/s', k: 'Velocidad real por rep' },
         { v: '60 fps', k: 'Seguimiento fotograma a fotograma' },
         { v: '2', k: 'Ejercicios: sentadilla y salto' },
         { v: 'VBT', k: 'Entrenamiento basado en velocidad' },
@@ -74,7 +44,7 @@ export const CONTENT = {
       steps: [
         { n: '01', chip: 'GRABA', t: 'Graba tu serie de lado', b: 'Móvil a 2–3 m, con la barra o tu cuerpo entero en el plano. Una serie por vídeo.' },
         { n: '02', chip: 'SUBE', t: 'Súbelo desde la galería', b: 'Elige el ejercicio, indica la carga y sube el vídeo. Nosotros detectamos cada rep.' },
-        { n: '03', chip: 'ENTRENA', t: 'Lee tus métricas', b: 'Velocidad, potencia y fatiga por rep. Guárdalo en tu histórico y compáralo con la comunidad.' },
+        { n: '03', chip: 'ENTRENA', t: 'Lee tus métricas', b: 'Velocidad, potencia y fatiga por rep. Guárdalo en tu histórico y compáralo con tus series anteriores.' },
       ],
       measure: {
         tag: 'CÓMO MEDIMOS',
@@ -109,7 +79,7 @@ export const CONTENT = {
       jump: {
         chartTitle: 'Altura por salto',
         chartSub: 'cm',
-        note: 'Tu mejor salto cuenta para tu récord y para el ranking mensual.',
+        note: 'Tu mejor salto cuenta para tu récord.',
         stats: [
           { k: 'Mejor altura', v: '41.2 cm', d: 'Salto 2 de 5', accent: true },
           { k: 'Tiempo de vuelo', v: '580 ms', d: 'Detectado por fotograma' },
@@ -120,13 +90,11 @@ export const CONTENT = {
     },
     community: {
       tag: 'COMUNIDAD',
-      title: 'Compite con PRs verificados por vídeo.',
-      body: 'Rankings mensuales de sentadilla y salto vertical. Ordena por la métrica que quieras.',
-      context: {
-        squat: 'CATEGORÍA 83 KG · ESTE MES · VERIFICADO POR VÍDEO',
-        jump: 'TODOS LOS PESOS · ESTE MES · VERIFICADO POR VÍDEO',
-      },
-      you: 'Tú',
+      title: 'Rankings verificados por vídeo, muy pronto.',
+      body: 'Habrá rankings mensuales de sentadilla y salto vertical, con PRs verificados por vídeo.',
+      soonChip: 'PRÓXIMAMENTE',
+      soonTitle: 'Todavía no hay suficientes datos',
+      soonBody: 'Esta sección se actualizará cuando haya suficientes series analizadas para que los rankings sean representativos. Mientras tanto, cada serie se guarda en tu historial.',
     },
     faq: {
       title: 'Preguntas frecuentes',
@@ -135,7 +103,7 @@ export const CONTENT = {
         { q: '¿Cuándo cuenta una sentadilla como válida?', a: 'Como en la normativa IPF: cuando la cadera rompe la paralela, es decir, cuando el pliegue de la cadera baja por debajo de la parte superior de la rodilla. Lo comprobamos con los puntos de cadera y rodilla que detecta el modelo en el vídeo; las reps que no llegan se cuentan, pero se marcan como no válidas.' },
         { q: '¿Qué necesito para empezar?', a: 'Solo un móvil que grabe a 30 fps o más (mejor 60 fps) y un navegador. No hace falta instalar nada ni comprar sensores.' },
         { q: '¿Cómo de precisas son las medidas?', a: 'Grabando de lado, con el móvil quieto y la barra o el cuerpo entero en plano, las medidas son consistentes de una sesión a otra, que es lo que importa para seguir tu progreso.' },
-        { q: '¿Qué pasa con mis vídeos?', a: 'Tus vídeos solo se usan para calcular las métricas y se borran automáticamente a los 7 días. Lo único que conservamos son los números de cada serie, y solo apareces en el ranking si tú decides publicar tus resultados.' },
+        { q: '¿Qué pasa con mis vídeos?', a: 'Tus vídeos solo se usan para calcular las métricas y se borran automáticamente a los 7 días. Lo único que conservamos son los números de cada serie.' },
         { q: '¿Qué ejercicios analiza?', a: 'De momento sentadilla y salto vertical. Estamos trabajando en añadir más movimientos.' },
       ],
     },
@@ -211,7 +179,7 @@ export const CONTENT = {
     hero: {
       tag: 'VBT · VIDEO ANALYSIS',
       title: 'Every rep,\nmeasured.',
-      body: 'Upload a video of your squat or vertical jump and get velocity, power and velocity loss in seconds. No encoders, no sensors: just your phone.',
+      body: 'Upload a video of your squat or vertical jump and get velocity, power and velocity loss rep by rep. No encoders, no sensors: just your phone.',
       cta: 'Analyze your squat',
       cta2: 'See the metrics',
       note: 'NO SENSORS · JUST YOUR PHONE',
@@ -227,7 +195,7 @@ export const CONTENT = {
     strip: {
       label: 'Summary',
       items: [
-        { v: '< 30 s', k: 'Per analyzed video' },
+        { v: 'm/s', k: 'Real velocity per rep' },
         { v: '60 fps', k: 'Frame-by-frame tracking' },
         { v: '2', k: 'Lifts: squat and jump' },
         { v: 'VBT', k: 'Velocity Based Training' },
@@ -239,7 +207,7 @@ export const CONTENT = {
       steps: [
         { n: '01', chip: 'RECORD', t: 'Film your set side-on', b: 'Phone 2–3 m away, with the bar or your whole body in frame. One set per video.' },
         { n: '02', chip: 'UPLOAD', t: 'Upload from your gallery', b: 'Pick the lift, enter the load and upload the video. We detect every rep.' },
-        { n: '03', chip: 'TRAIN', t: 'Read your metrics', b: 'Velocity, power and fatigue per rep. Save it to your history and compare with the community.' },
+        { n: '03', chip: 'TRAIN', t: 'Read your metrics', b: 'Velocity, power and fatigue per rep. Save it to your history and compare it with your previous sets.' },
       ],
       measure: {
         tag: 'HOW WE MEASURE',
@@ -274,7 +242,7 @@ export const CONTENT = {
       jump: {
         chartTitle: 'Height per jump',
         chartSub: 'cm',
-        note: 'Your best jump counts towards your record and the monthly leaderboard.',
+        note: 'Your best jump counts towards your record.',
         stats: [
           { k: 'Best height', v: '41.2 cm', d: 'Jump 2 of 5', accent: true },
           { k: 'Flight time', v: '580 ms', d: 'Detected frame by frame' },
@@ -285,13 +253,11 @@ export const CONTENT = {
     },
     community: {
       tag: 'COMMUNITY',
-      title: 'Compete with video-verified PRs.',
-      body: 'Monthly squat and vertical jump leaderboards. Rank by whichever metric you like.',
-      context: {
-        squat: '83 KG CLASS · THIS MONTH · VIDEO-VERIFIED',
-        jump: 'ALL BODYWEIGHTS · THIS MONTH · VIDEO-VERIFIED',
-      },
-      you: 'You',
+      title: 'Video-verified leaderboards, coming soon.',
+      body: 'Monthly squat and vertical jump leaderboards, with PRs verified by video.',
+      soonChip: 'COMING SOON',
+      soonTitle: 'Not enough data yet',
+      soonBody: 'This section will be updated once enough sets have been analyzed for the leaderboards to be meaningful. In the meantime, every set is saved to your history.',
     },
     faq: {
       title: 'Frequently asked',
@@ -300,7 +266,7 @@ export const CONTENT = {
         { q: 'When does a squat count as valid?', a: 'As in the IPF rules: when the hip breaks parallel, that is, when the hip crease goes below the top of the knee. We check it with the hip and knee points the model detects in the video; reps that fall short are counted but marked as not valid.' },
         { q: 'What do I need to get started?', a: 'Just a phone that records at 30 fps or more (60 fps is better) and a browser. Nothing to install, no sensors to buy.' },
         { q: 'How accurate are the numbers?', a: 'Filmed side-on, with the phone still and the bar or your whole body in frame, the numbers stay consistent session to session, which is what matters for tracking progress.' },
-        { q: 'What happens to my videos?', a: 'Your videos are only used to calculate your metrics and are deleted automatically after 7 days. All we keep are the numbers from each set, and you only appear on a leaderboard if you choose to publish your results.' },
+        { q: 'What happens to my videos?', a: 'Your videos are only used to calculate your metrics and are deleted automatically after 7 days. All we keep are the numbers from each set.' },
         { q: 'Which lifts does it analyze?', a: 'Squat and vertical jump for now. More movements are on the way.' },
       ],
     },
