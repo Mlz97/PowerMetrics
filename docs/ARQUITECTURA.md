@@ -34,7 +34,7 @@ sequenceDiagram
 |---|---|---|---|
 | Web | `web/` | React 18, Vite 5, TypeScript, TanStack Query, React Router | 5173 en desarrollo |
 | App móvil (congelada) | `FEPerfectSquat/` | Kotlin 2.2, Jetpack Compose, Retrofit 2.9, minSdk 24 | — |
-| Backend | `BEPerfectSquat/` | Java 17, Spring Boot 3.4, JPA; H2 en memoria en local, PostgreSQL con el perfil `prod` | 8080 |
+| Backend | `BEPerfectSquat/` | Java 17, Spring Boot 3.4, JPA, Flyway; H2 en memoria por defecto (tests), PostgreSQL con los perfiles `local` y `prod` | 8080 |
 | Servicio de análisis | `PYAnalysisService/` | Python, FastAPI, MediaPipe 0.10.14, OpenCV, ffmpeg | 8000 |
 | Proxy (producción) | `deploy/` | Caddy 2: HTTPS, sirve la web y pasa `/api/*` al backend | 80/443 |
 
@@ -207,7 +207,7 @@ La interfaz sigue el diseño "PowerMetrics 1B" de Claude Design (tema oscuro, ac
 | Paso | Comando |
 |---|---|
 | 1. Servicio de análisis | `cd PYAnalysisService && py -3.12 -m venv .venv && .venv/Scripts/pip install -r requirements.txt && cd app && ../.venv/Scripts/python main.py` (Python 3.12: `mediapipe==0.10.14` solo publica wheels hasta 3.12; ver `.python-version`) |
-| 2. Backend | `cd BEPerfectSquat && ./mvnw spring-boot:run` |
+| 2. Backend | `cd BEPerfectSquat && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (PostgreSQL local: base y usuario `pwrmetrics`, clave en la variable `PWR_DB_PASSWORD`; Flyway crea las tablas al arrancar). Sin perfil arranca con H2 en memoria y los datos se pierden al reiniciar. `JAVA_HOME` debe apuntar a un JDK 17+ |
 | 3. Web | `cd web && npm install && npm run dev` → http://localhost:5173 |
 | 3b. App Android | Abrir `FEPerfectSquat/` en Android Studio y ejecutar en el emulador |
 

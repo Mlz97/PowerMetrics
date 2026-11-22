@@ -56,7 +56,7 @@ git pull
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-Hibernate (`ddl-auto=update`) añade columnas nuevas, pero no renombra ni borra: un cambio de esquema que no sea aditivo necesita una migración a mano (o Flyway, ver pendientes).
+El esquema lo crea y lo cambia **Flyway** al arrancar el API, con los scripts de `BEPerfectSquat/src/main/resources/db/migration` (`V1__init.sql`, `V2__...`). Hibernate solo lo valida (`ddl-auto=validate`): si una entidad y la base no coinciden, el API no arranca en lugar de tocar tablas por su cuenta. Todo cambio de entidad necesita un `V<n>__descripcion.sql` nuevo; nunca se edita una migración ya aplicada.
 
 ## Copias de seguridad
 
