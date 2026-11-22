@@ -29,7 +29,8 @@ def analyze_video(request: PythonAnalysisRequest):
             analyzer = SquatAnalyzer(
                 session_id=request.sessionId,
                 video_path=request.videoFilePath,
-                weight_kg=request.weightKg
+                weight_kg=request.weightKg,
+                height_cm=request.heightCm
             )
             response = analyzer.analyze()
             logger.info(f"Returning analysis: {response.validReps}/{response.totalReps} valid reps for session {request.sessionId}")
@@ -39,7 +40,8 @@ def analyze_video(request: PythonAnalysisRequest):
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         logger.exception(f"Error analyzing video {request.videoFilePath} for session {request.sessionId}: {e}")
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+        # El detalle (stderr de ffmpeg, rutas internas) queda en el log, no en la respuesta
+        raise HTTPException(status_code=500, detail="Analysis failed")
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

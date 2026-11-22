@@ -3,15 +3,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card, Eyebrow, Segmented } from '../components/atoms';
 import { StatTile } from '../components/molecules';
 import { sampleCommunity } from '../data/sampleCommunity';
-import { homeStats, lastFinishedSession, type HomeStats } from '../domain/homeStats';
+import { historicCard, homeStats, type HistoricCard, type HomeStats } from '../domain/homeStats';
 import { flightTimeMs } from '../domain/jumpMath';
 import type { UserProfile } from '../domain/profile';
 import { NO_DATA } from '../domain/resultSummary';
 import { sessionHeadline, shortDate } from '../domain/sessionText';
-import { isJump, type AnalysisSession, type ExerciseType } from '../domain/types';
+import { isJump, type ExerciseType } from '../domain/types';
 import { formatBodyWeight, formatInt, formatWeight, formatWeightNumber } from '../domain/units';
 import { useProfile } from '../hooks/ProfileContext';
 import { useSessions } from '../hooks/useSessions';
+import { paths } from '../routes';
 
 interface Tile {
   label: string;
@@ -37,8 +38,7 @@ function squatTiles(stats: HomeStats, profile: UserProfile): Tile[] {
   const at = `at ${formatBodyWeight(profile.bodyWeightKg, profile.unit)}`;
   return [
     { label: 'Est. 1RM', value: s.best1RmKg != null ? formatWeightNumber(s.best1RmKg, profile.unit) : NO_DATA, unit: profile.unit, delta: rmDelta, up: rmUp },
-    // The backend reports concentric velocity normalised to body size (1/s), not m/s
-    { label: 'Best mean vel.', value: s.bestVelocity != null ? s.bestVelocity.toFixed(2) : NO_DATA, unit: '1/s', delta: velDelta, up: velUp },
+    { label: 'Best mean vel.', value: s.bestVelocity != null ? s.bestVelocity.toFixed(2) : NO_DATA, unit: 'm/s', delta: velDelta, up: velUp },
     { label: 'Valid reps', value: String(s.validReps), unit: 'reps', delta: 'last 30 days', up: false },
     { label: 'Relative 1RM', value: s.best1RmKg != null ? (s.best1RmKg / profile.bodyWeightKg).toFixed(2) : NO_DATA, unit: '×BW', delta: at, up: false },
   ];
@@ -61,7 +61,7 @@ export function HomeView({
   profile,
   today,
   stats,
-  lastSession,
+  historic,
   statsLift,
   onStatsLiftChange,
   onAnalyze,
@@ -71,7 +71,7 @@ export function HomeView({
   profile: UserProfile;
   today: Date;
   stats: HomeStats;
-  lastSession: AnalysisSession | null;
+  historic: HistoricCard;
   statsLift: ExerciseType;
   onStatsLiftChange: (lift: ExerciseType) => void;
   onAnalyze: () => void;
@@ -91,7 +91,7 @@ export function HomeView({
             Ready to train, {profile.name}?
           </h1>
         </div>
-        <Link to="/profile" className="avatar" style={{ background: 'var(--pm-text)', color: 'var(--pm-background)', textDecoration: 'none' }} aria-label="Edit profile">
+        <Link to={paths.profile} className="avatar" style={{ background: 'var(--pm-text)', color: 'var(--pm-background)', textDecoration: 'none' }} aria-label="Edit profile">
           {profile.name.slice(0, 1).toUpperCase()}
         </Link>
       </header>
@@ -146,13 +146,26 @@ export function HomeView({
             <span className="muted" style={{ fontSize: 12 }}>
               Last session
             </span>
-            {lastSession ? (
+            {historic.kind === 'session' ? (
               <>
                 <span className="mono" style={{ fontSize: 16 }}>
-                  {sessionHeadline(lastSession, profile)}
+                  {sessionHeadline(historic.session, profile)}
                 </span>
                 <span className="secondary" style={{ fontSize: 13 }}>
-                  {isJump(lastSession) ? 'Vertical jump' : 'Squat'} · {shortDate(lastSession)}
+                  {isJump(historic.session) ? 'Vertical jump' : 'Squat'} · {shortDate(historic.session)}
+                </span>
+              </>
+            ) : historic.kind === 'loading' ? (
+              <span className="mono muted" style={{ fontSize: 16 }} role="status">
+                Loading…
+              </span>
+            ) : historic.kind === 'error' ? (
+              <>
+                <span className="mono" style={{ fontSize: 16 }}>
+                  Couldn&apos;t load your sessions
+                </span>
+                <span className="error-text" style={{ fontSize: 13 }}>
+                  Open Historic to retry
                 </span>
               </>
             ) : (
@@ -193,7 +206,7 @@ export function HomeView({
 
 export function HomePage({ profile }: { profile: UserProfile }) {
   const navigate = useNavigate();
-  const { data: sessions = [] } = useSessions();
+  const { data: sessions = [], isLoading, isError } = useSessions();
   const [statsLift, setStatsLift] = useState<ExerciseType>('SQUAT');
   const now = new Date();
   return (
@@ -201,12 +214,12 @@ export function HomePage({ profile }: { profile: UserProfile }) {
       profile={profile}
       today={now}
       stats={homeStats(sessions, now)}
-      lastSession={lastFinishedSession(sessions)}
+      historic={historicCard(sessions, { isLoading, failed: isError })}
       statsLift={statsLift}
       onStatsLiftChange={setStatsLift}
-      onAnalyze={() => navigate('/analyze')}
-      onHistory={() => navigate('/history')}
-      onCommunity={() => navigate('/community')}
+      onAnalyze={() => navigate(paths.analyze)}
+      onHistory={() => navigate(paths.history)}
+      onCommunity={() => navigate(paths.community)}
     />
   );
 }

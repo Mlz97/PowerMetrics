@@ -11,11 +11,15 @@ import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
 import org.springframework.core.task.TaskRejectedException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
@@ -193,7 +197,7 @@ public class VideoServiceTest {
         assertEquals("El servidor está analizando demasiados vídeos, inténtalo en unos minutos", ex.getMessage());
         assertEquals(AnalysisSessionState.WAITING, session.getState());
         assertEquals(null, session.getVideo());
-        verify(videoRepository).delete(any(Video.class));
+        verify(videoRepository).deleteRowById(any());
         verify(storageService).delete("uploads/video.mp4");
     }
 
@@ -215,6 +219,38 @@ public class VideoServiceTest {
         assertThrows(AnalysisBusyException.class, () -> videoService.saveVideo(5L, OWNER, file, params));
 
         assertEquals(AnalysisSessionState.WAITING, session.getState());
+        assertEquals(null, session.getVideo());
+        // The file could not be deleted: its row is kept, detached from the session, so retention still purges it
+        verify(videoRepository, never()).deleteRowById(any());
+        ArgumentCaptor<Video> kept = ArgumentCaptor.forClass(Video.class);
+        verify(videoRepository, times(2)).save(kept.capture());
+        Video orphan = kept.getAllValues().get(1);
+        assertEquals("uploads/video.mp4", orphan.getFilePath());
+        assertEquals(null, orphan.getSession());
+        verify(analysisSessionRepository, atLeastOnce()).save(session);
+    }
+
+    @Test
+    void failedVideoRowDeleteOfRejectedUploadStillReturnsTheSessionToWaiting() {
+        MockMultipartFile file = new MockMultipartFile("file", "video.mp4", "video/mp4", "content".getBytes());
+        AnalysisSession session = new AnalysisSession();
+        session.setId(6L);
+        session.setOwnerId(OWNER);
+        AnalysisParameters params = new AnalysisParameters(80.0, null, null);
+        when(analysisSessionRepository.findById(6L)).thenReturn(Optional.of(session));
+        when(storageService.store(file)).thenReturn("uploads/video.mp4");
+        when(videoRepository.save(any(Video.class))).thenAnswer(inv -> inv.getArgument(0));
+        doThrow(new TaskRejectedException("queue full"))
+                .when(analysisRunner).analyze(6L, "uploads/video.mp4", ExerciseType.SQUAT, params);
+        when(videoRepository.deleteRowById(any())).thenThrow(new DataAccessResourceFailureException("db down"));
+
+        assertThrows(AnalysisBusyException.class, () -> videoService.saveVideo(6L, OWNER, file, params));
+
+        // Without this the session would stay PROCESSING forever and the user could never retry
+        assertEquals(AnalysisSessionState.WAITING, session.getState());
+        ArgumentCaptor<AnalysisSession> saved = ArgumentCaptor.forClass(AnalysisSession.class);
+        verify(analysisSessionRepository, times(2)).save(saved.capture());
+        assertEquals(AnalysisSessionState.WAITING, saved.getAllValues().get(1).getState());
     }
 
     @Test

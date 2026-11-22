@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BrandMark, Button, Eyebrow } from '../components/atoms';
+import { paths } from '../routes';
 
 interface Slide {
   tag: string;
@@ -100,5 +101,5 @@ export function WelcomeView({ onFinish }: { onFinish: () => void }) {
 
 export function WelcomePage() {
   const navigate = useNavigate();
-  return <WelcomeView onFinish={() => navigate('/profile')} />;
+  return <WelcomeView onFinish={() => navigate(paths.profile)} />;
 }

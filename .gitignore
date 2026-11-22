@@ -15,3 +15,7 @@ BEPerfectSquat/uploads/
 
 # Deployment secrets
 deploy/.env
+
+# Real sample videos for tuning the analysis (personal data, never committed)
+PYAnalysisService/samples/
+videoTest/

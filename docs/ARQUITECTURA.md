@@ -34,7 +34,7 @@ sequenceDiagram
 |---|---|---|---|
 | Web | `web/` | React 18, Vite 5, TypeScript, TanStack Query, React Router | 5173 en desarrollo |
 | App móvil (congelada) | `FEPerfectSquat/` | Kotlin 2.2, Jetpack Compose, Retrofit 2.9, minSdk 24 | — |
-| Backend | `BEPerfectSquat/` | Java 17, Spring Boot 3.4, JPA; H2 en memoria en local, PostgreSQL con el perfil `prod` | 8080 |
+| Backend | `BEPerfectSquat/` | Java 17, Spring Boot 3.4, JPA, Flyway; H2 en memoria por defecto (tests), PostgreSQL con los perfiles `local` y `prod` | 8080 |
 | Servicio de análisis | `PYAnalysisService/` | Python, FastAPI, MediaPipe 0.10.14, OpenCV, ffmpeg | 8000 |
 | Proxy (producción) | `deploy/` | Caddy 2: HTTPS, sirve la web y pasa `/api/*` al backend | 80/443 |
 
@@ -177,6 +177,9 @@ SPA en React + Vite + TypeScript, misma interfaz y textos (en inglés) que la ap
 | Estado | `src/hooks` | `AnalysisContext` (crear sesión → subir → polling cada 2 s, máx. 10 min) vive por encima de las pestañas; `ProfileContext` guarda el perfil en `localStorage`; `useSessions` con TanStack Query |
 | Componentes | `src/components/{atoms,molecules,organisms}` | Presentacionales, sin llamadas al API |
 | Páginas | `src/pages` | Cada página es un contenedor (`XPage`) que conecta hooks con su vista pura (`XView`) |
+| Landing | `src/landing`, `src/styles/landing.css` | Página pública en `/`, en español e inglés (idioma del navegador, guardado en `localStorage` como `pm-lang`). Textos y datos de ejemplo en `content.ts`; clases con prefijo `lp-` sobre los tokens `--pm-*`. `AnalyzeScreen` (`/analizar`, estilos en `analyze.css`) es el análisis público sin perfil: reutiliza `runAnalysis` y el cliente real, y `analyzeResult.ts` convierte la sesión en lo que muestra el panel |
+
+Rutas (`src/routes.ts`): la landing está en `/`, su pantalla de análisis en `/analizar` (los botones de la landing llevan ahí) y la app bajo `/app` (`/app/welcome`, `/app/profile`, `/app/analyze`, `/app/history`, `/app/community`). Cualquier otra ruta vuelve a `/`.
 
 El API se llama en `/api` (en desarrollo, el proxy de Vite lo reenvía a `localhost:8080`; en producción, Caddy). `VITE_API_BASE` lo cambia si el API está en otro dominio.
 
@@ -204,7 +207,7 @@ La interfaz sigue el diseño "PowerMetrics 1B" de Claude Design (tema oscuro, ac
 | Paso | Comando |
 |---|---|
 | 1. Servicio de análisis | `cd PYAnalysisService && py -3.12 -m venv .venv && .venv/Scripts/pip install -r requirements.txt && cd app && ../.venv/Scripts/python main.py` (Python 3.12: `mediapipe==0.10.14` solo publica wheels hasta 3.12; ver `.python-version`) |
-| 2. Backend | `cd BEPerfectSquat && ./mvnw spring-boot:run` |
+| 2. Backend | `cd BEPerfectSquat && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (PostgreSQL local: base y usuario `pwrmetrics`, clave en la variable `PWR_DB_PASSWORD`; Flyway crea las tablas al arrancar). Sin perfil arranca con H2 en memoria y los datos se pierden al reiniciar. `JAVA_HOME` debe apuntar a un JDK 17+ |
 | 3. Web | `cd web && npm install && npm run dev` → http://localhost:5173 |
 | 3b. App Android | Abrir `FEPerfectSquat/` en Android Studio y ejecutar en el emulador |
 
@@ -214,7 +217,7 @@ Sin ffmpeg en local el análisis funciona con el vídeo original, pero los HEVC 
 
 | Módulo | Comando | Notas |
 |---|---|---|
-| Backend | `cd BEPerfectSquat && ./mvnw test` | El `pom.xml` fija `-Dnet.bytebuddy.experimental=true` en el `argLine` para que Mockito funcione con JDK 25 |
+| Backend | `cd BEPerfectSquat && ./mvnw test` | El `pom.xml` fija `byte-buddy.version` a 1.17.6 para que Mockito funcione con JDK 25, sin flags |
 | Python | `cd PYAnalysisService && .venv/Scripts/python -m unittest discover -s tests` | Lógica pura (`depth.py`, `jump_metrics.py`, `video_normalizer.py`) y contrato (`models.py`); necesita `pydantic` en el venv, no MediaPipe; los tests con ffmpeg real se saltan si no hay `ffmpeg` y `ffprobe` |
 | Web | `cd web && npm test` (y `npm run build`, que también comprueba tipos) | Vitest sobre la lógica de dominio y el API |
 | App | Android Studio | Solo existen los tests de ejemplo |

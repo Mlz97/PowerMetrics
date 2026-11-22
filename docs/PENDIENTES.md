@@ -25,16 +25,50 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [ ] **numpy en la imagen de análisis**: el venv local funciona con numpy 2.5.4 y `mediapipe==0.10.14`; si `pip install` en Docker resuelve otra versión incompatible, fijar `numpy` en `requirements.txt`.
 - [ ] **Mensaje de error del análisis**: un vídeo rechazado por Python (demasiado largo, sin pista de vídeo) deja la sesión en `ERROR` sin decir por qué; la web muestra un mensaje genérico. Guardar el motivo en la sesión.
 - [ ] **App Android y la cookie de propietario**: OkHttp no guarda cookies por defecto, así que cada petición recibe un `pwr_cid` nuevo y la app no ve su historial. Añadir un `CookieJar` persistente.
-- [ ] **Migraciones**: `ddl-auto=update` solo añade columnas. Pasar a Flyway antes del primer cambio de esquema no aditivo.
 - [ ] **Avisos legales**: la bienvenida explica la retención de 7 días y que no hay cuenta; falta una política de privacidad completa (los vídeos de personas son datos personales).
 - [ ] **Sesiones sin propietario**: las creadas antes del cambio tienen `owner_id` nulo y nadie las ve. En local da igual (H2 en memoria); si alguna base de datos ya tenía datos, asignarlas o borrarlas.
 - [ ] **IP real detrás de Caddy**: el límite por IP confía en que Caddy sobrescriba el `X-Forwarded-For` del cliente y en que Tomcat trate la red de Docker (172.16/12) como proxy interno. Son los valores por defecto de ambos, pero nada del repositorio los fija.
 - [ ] **IPv6 y límite por IP**: los buckets van por dirección completa; quien controle un /64 puede rotar direcciones. Agrupar IPv6 por prefijo si aparece abuso.
-- [ ] **Detalle de errores de Python**: el 500 del servicio de análisis incluye el final del stderr de ffmpeg (rutas internas). Spring no lo reenvía al usuario, pero conviene no devolverlo.
+- [x] **Detalle de errores de Python**: el 500 del servicio de análisis devuelve solo `Analysis failed`; el stderr de ffmpeg queda en el log. (ecbb6ce)
 - [ ] **Las subidas rechazadas (400, 413) cuentan para el límite por IP** (las 503 de cola llena ya no): es deliberado (también gastan ancho de banda), pero un usuario que se equivoca de fichero tres veces se queda sin subidas durante una hora con el límite por defecto de 5/hora.
+
+## Landing (`odd/tasks/landing-integration.md`)
+
+- [ ] **Revisar la landing en un navegador** contra la original (`powermetrics-web/`): se portó de Tailwind a CSS a mano y solo se ha comprobado que compila.
+- [ ] **Google Fonts**: la web carga Archivo y JetBrains Mono desde Google, que recibe la IP de cada visitante (dato personal en la UE). Alojar las fuentes en el propio servidor antes de publicar.
+- [x] **Datos de ejemplo**: el ranking inventado se sustituye por un aviso de "se actualizará cuando haya suficientes datos"; se quitan "< 30 s por vídeo" y "en segundos" (un vídeo real tarda minutos) y las menciones a publicar en el ranking. Las gráficas del hero y de Métricas siguen siendo una serie de ejemplo que ilustra el resultado.
+- [ ] **Enlaces del pie**: privacidad, términos y contacto apuntan a `#faq` y el de GitHub a `https://github.com`.
+- [ ] **Marca**: la landing dice "POWERMETRICS" y la app "PwrMetrics". Unificar.
+- [ ] **`/analizar` sin probar con un vídeo real**: compila y la lógica tiene tests, pero no se ha subido ningún vídeo desde esa pantalla.
+- [ ] **Métricas de `/analizar` que no existen en el API**: la potencia de la sentadilla (la pantalla original la calculaba con la carga) no se muestra, y la velocidad sale en "1/s" (ver *Velocidad real*); los ejemplos de la landing siguen hablando de m/s. Las fases "En cola" y "Calculando métricas" tampoco existen: se muestra el % de subida y después una barra indeterminada.
+- [ ] **Salto en `/analizar` sin peso corporal**: la pantalla no lo pide, así que el API no calcula la potencia del salto.
+- [ ] **Errores en `/analizar`**: cualquier fallo muestra el mensaje genérico; los motivos concretos del API (429, 503, 413) están en inglés en `errors.ts` y no se enseñan.
+- [ ] **Acceso a `/app`**: ningún botón de la landing lleva ya a la app (historial, comunidad, perfil); solo se llega escribiendo la URL.
+
+## Avisos de la revisión por partes de `feat/pwrmetrics-web`
+
+Avisos no bloqueantes que siguen vigentes tras `fix/review-advisories` (`odd/tasks/review-advisories.md`). Detalle por parte en `PowerMetrics-worktrees/review-notes/`, fuera del repositorio.
+
+- [ ] **Dependencias que solo se arreglan con versión mayor**: vitest 2 → 5 (tinypool, `@vitest/mocker`), vite 5 → 8 (esbuild y path traversal del servidor de desarrollo) y react-router-dom 6 → 7 (redirección externa, moderada). Afectan al entorno de desarrollo salvo la de react-router.
+- [ ] **Reembolso ilimitado en 503**: mientras la cola está llena, una IP puede encadenar subidas de 200 MB porque cada 503 devuelve su token (`RateLimitFilter`). Limitar los reembolsos por ventana.
+- [x] **Lado largo sin tope** en la normalización: ahora se limita a 1920 px (y el corto a 1080), sin ampliar nunca. Expresión probada con tests, no con un ffmpeg real. (ecbb6ce)
+- [x] **Rutas temporales fijas** (`_normalized.mp4`, `.raw.mp4`): llevan un sufijo aleatorio por análisis. (ecbb6ce)
+- [x] **`OSError` al recodificar el anotado**: se captura igual que `RuntimeError` y se conserva el mp4v. (ecbb6ce)
+- [ ] **`-fps_mode` necesita ffmpeg ≥ 5.1**: Docker trae 5.1; falla en máquinas locales con ffmpeg antiguo.
+- [ ] **Retención con borrado parcial**: si se borra el anotado y falla el original, la base de datos sigue apuntando al anotado ya borrado (`VideoRetentionJob`).
+- [ ] **Doble fallo al deshacer una subida rechazada**: si falla el borrado de la fila (`deleteRowById`) tras borrar el fichero, o falla el `save` de la fila huérfana, la fila queda ligada a la sesión y el reintento choca con la clave única de `VIDEO(SESSION_ID)` (500). Requiere dos fallos seguidos de base de datos.
+- [ ] **`VideoServiceRollbackTest` purga todos los vídeos** del contexto H2 compartido con una retención negativa; acotar la purga a sus propias filas.
+- [ ] **Apagado del servidor**: el pool de análisis no espera a sus tareas y nada recupera las sesiones que quedan en `PROCESSING` tras un despliegue.
+- [ ] **Un 429 al consultar el estado del análisis** se trata como fallo definitivo, no como transitorio (`web/src/hooks/analysisRun.ts`).
+- [ ] **429 sin cabeceras CORS**: solo afecta si `VITE_API_BASE` apunta a otro origen.
+- [ ] **Clientes detrás de CGNAT** comparten bucket por IP.
+- [ ] **Perfil**: los valores guardados no se acotan a los límites de los selectores (un peso corporal de 0 es posible); "83 kg class" está fijo en Inicio; `navigate(-1)` en Perfil no tiene ruta de respaldo; el redondeo del tamaño puede decir "200 MB; el límite es 200 MB".
+- [ ] **Huecos de tests**: páginas, almacenamiento del perfil, recodificación del anotado y `PWR_REQUIRE_FFMPEG` en Python, el 413 real de multipart (hoy lo lanza un mock), el test de retención que se traga la excepción, y vitest no incluye `*.test.tsx`.
+- [ ] **Legibilidad**: unas 20 sugerencias menores (constantes repetidas como el ancho de 480 px, nombres engañosos, comentarios obsoletos) listadas en las notas de la revisión.
 
 ## Prioridad media: funcionalidad y calidad de las métricas
 
+- [x] **Migraciones con Flyway.** `V1__init.sql` con el esquema actual; Hibernate pasa a `ddl-auto=validate`. Perfil `local` contra PostgreSQL en la máquina de desarrollo.
 - [x] **Persistencia real.** Perfil `prod` con PostgreSQL (Docker Compose); en local sigue H2 en memoria. Los vídeos se borran a los 7 días (`VideoRetentionJob`). (561b7f0, 0ccd1c9)
 - [x] **Histórico y Estadísticas.** `GET /session` lista las sesiones (la más reciente primero) y las dos pantallas lo usan; las estadísticas solo cuentan sesiones `FINISHED`. (884d3cf)
 - [ ] **Velocidad real.** `concentricVelocity` es `1 / tiempo de subida` (1/s), no m/s. Para tener m/s hace falta una escala (altura del usuario, diámetro del disco...).

@@ -10,6 +10,9 @@ import { HistoryRoute } from './pages/HistoryPage';
 import { HomeRoute } from './pages/HomePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { WelcomePage } from './pages/WelcomePage';
+import { AnalyzeScreen } from './landing/AnalyzeScreen';
+import { LandingLayout, LandingPage } from './landing/LandingPage';
+import { paths } from './routes';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 10_000 } },
@@ -18,7 +21,7 @@ const queryClient = new QueryClient({
 /** Onboarding only runs until a profile is saved in this browser. */
 function RequireProfile({ children }: { children: ReactNode }) {
   const { profile } = useProfile();
-  return profile ? <>{children}</> : <Navigate to="/welcome" replace />;
+  return profile ? <>{children}</> : <Navigate to={paths.welcome} replace />;
 }
 
 export function App() {
@@ -28,9 +31,14 @@ export function App() {
         <AnalysisProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/welcome" element={<WelcomePage />} />
-              <Route path="/profile" element={<ProfilePage />} />
+              <Route element={<LandingLayout />}>
+                <Route path={paths.landing} element={<LandingPage />} />
+                <Route path={paths.landingAnalyze} element={<AnalyzeScreen />} />
+              </Route>
+              <Route path={paths.welcome} element={<WelcomePage />} />
+              <Route path={paths.profile} element={<ProfilePage />} />
               <Route
+                path={paths.home}
                 element={
                   <RequireProfile>
                     <AppShell />
@@ -42,7 +50,7 @@ export function App() {
                 <Route path="history" element={<HistoryRoute />} />
                 <Route path="community" element={<CommunityRoute />} />
               </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to={paths.landing} replace />} />
             </Routes>
           </BrowserRouter>
         </AnalysisProvider>

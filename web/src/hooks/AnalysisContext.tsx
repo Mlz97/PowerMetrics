@@ -1,14 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createSession, getSession, uploadVideo, type UploadParams } from '../api/client';
-import { ApiError } from '../api/errors';
-import { uploadProblem } from '../api/uploadRules';
 import type { AnalysisSession, ExerciseType } from '../domain/types';
+import { runAnalysis, type AnalysisApi } from './analysisRun';
 import { readVideoDuration } from './readVideoDuration';
 import { SESSIONS_KEY } from './useSessions';
 
-const POLL_INTERVAL_MS = 2000;
-const ANALYSIS_TIMEOUT_MS = 10 * 60 * 1000;
+const API: AnalysisApi = { readVideoDuration, createSession, uploadVideo, getSession };
 
 /** Steps of one video analysis, in order. */
 export type AnalysisStage = 'idle' | 'uploading' | 'analyzing' | 'done' | 'error';
@@ -42,33 +40,11 @@ interface AnalysisValue {
 
 const AnalysisContext = createContext<AnalysisValue | null>(null);
 
-const sleep = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => {
-      window.clearTimeout(timer);
-      reject(new DOMException('Cancelled', 'AbortError'));
-    });
-  });
-
 /** Runs a video analysis against the API: create session → upload → poll until FINISHED or ERROR. Lives above the tabs. */
 export function AnalysisProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<AnalysisState>(IDLE);
   const controller = useRef<AbortController | null>(null);
-
-  const waitForAnalysis = useCallback(async (sessionId: number, signal: AbortSignal) => {
-    const deadline = Date.now() + ANALYSIS_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-      const session = await getSession(sessionId);
-      if (session.state === 'FINISHED') return session;
-      if (session.state === 'ERROR') {
-        throw new Error('The video analysis failed. Check the filming tips and try again.');
-      }
-      await sleep(POLL_INTERVAL_MS, signal);
-    }
-    throw new Error('The analysis is taking too long. Try again later.');
-  }, []);
 
   const analyze = useCallback(
     (file: File, exerciseType: ExerciseType, params: UploadParams) => {
@@ -77,35 +53,31 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       controller.current = abort;
       setState({ ...IDLE, stage: 'uploading', exerciseType, fileName: file.name, uploadProgress: 0 });
 
+      // Every update goes through this guard: a cancelled run must never touch the state of a newer one
+      const update = (next: (s: AnalysisState) => AnalysisState) => {
+        if (!abort.signal.aborted) setState(next);
+      };
+
       void (async () => {
         try {
-          const problem = uploadProblem({ name: file.name, size: file.size, duration: await readVideoDuration(file) });
-          if (problem) throw new Error(problem);
-
-          const session = await createSession(exerciseType);
-          // The API answers 202 and analyzes in the background
-          await uploadVideo(
-            session.id,
-            file,
-            params,
-            (fraction) => setState((s) => (s.stage === 'uploading' ? { ...s, uploadProgress: fraction } : s)),
-            abort.signal,
+          const result = await runAnalysis(API, file, exerciseType, params, abort.signal, (event) =>
+            update((s) =>
+              event.type === 'progress'
+                ? s.stage === 'uploading' ? { ...s, uploadProgress: event.fraction } : s
+                : { ...s, stage: 'analyzing', uploadProgress: null },
+            ),
           );
-          setState((s) => ({ ...s, stage: 'analyzing', uploadProgress: null }));
-
-          const result = await waitForAnalysis(session.id, abort.signal);
-          setState((s) => ({ ...s, stage: 'done', result }));
+          update((s) => ({ ...s, stage: 'done', result }));
           void queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
         } catch (e) {
-          if (abort.signal.aborted) return;
-          const message = e instanceof ApiError || e instanceof Error ? e.message : 'Something went wrong.';
-          setState((s) => ({ ...s, stage: 'error', uploadProgress: null, errorMessage: message }));
+          const message = e instanceof Error ? e.message : 'Something went wrong.';
+          update((s) => ({ ...s, stage: 'error', uploadProgress: null, errorMessage: message }));
         } finally {
           if (controller.current === abort) controller.current = null;
         }
       })();
     },
-    [queryClient, waitForAnalysis],
+    [queryClient],
   );
 
   const clear = useCallback(() => {

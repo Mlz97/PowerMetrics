@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import subprocess
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Iterator, List, Optional
@@ -19,6 +20,7 @@ MAX_VIDEO_SECONDS = float(os.getenv("PWR_MAX_VIDEO_SECONDS", "60"))
 REQUIRE_FFMPEG = os.getenv("PWR_REQUIRE_FFMPEG", "false").lower() in ("1", "true", "yes")
 FFMPEG_TIMEOUT_SECONDS = 300
 MAX_SHORT_SIDE = 1080
+MAX_LONG_SIDE = 1920
 MAX_FPS = 240.0
 
 
@@ -66,9 +68,28 @@ def check_probe(probe: ProbeResult, max_seconds: float) -> None:
         raise VideoRejected(f"El vídeo dura {probe.duration:.0f} s; el máximo es {max_seconds:.0f} s")
 
 
+def _unique_suffix() -> str:
+    return uuid.uuid4().hex[:12]
+
+
 def normalized_path(video_path: str) -> str:
+    """Ruta temporal unica: dos analisis simultaneos del mismo video no se pisan."""
     base, _ = os.path.splitext(video_path)
-    return f"{base}_normalized.mp4"
+    return f"{base}_{_unique_suffix()}_normalized.mp4"
+
+
+def raw_path(video_path: str) -> str:
+    """Ruta temporal unica para el anotado sin recodificar."""
+    base, _ = os.path.splitext(video_path)
+    return f"{base}.{_unique_suffix()}.raw.mp4"
+
+
+def _scale_filter() -> str:
+    # Factor unico que respeta los dos topes sin ampliar nunca: un vertical de movil (1080x1920 ya rotado)
+    # conserva su resolucion, un 4K baja a 1080p y un vertical enorme queda limitado por su lado largo.
+    # yuv420p exige lados pares: trunc(.../2)*2 redondea hacia abajo (un 1079x1920 no falla).
+    factor = f"min(1,min({MAX_SHORT_SIDE}/min(iw,ih),{MAX_LONG_SIDE}/max(iw,ih)))"
+    return f"scale='trunc(iw*{factor}/2)*2':'trunc(ih*{factor}/2)*2'"
 
 
 def _seconds(value: float) -> str:
@@ -79,8 +100,7 @@ def _seconds(value: float) -> str:
 def normalize_command(src: str, dst: str, fps: Optional[float], max_seconds: float) -> List[str]:
     # ffmpeg aplica la rotacion de los metadatos al decodificar, el resultado ya sale derecho
     command = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", src, "-map", "0:v:0",
-               # Se limita el lado corto: un vertical de movil (1080x1920 ya rotado) conserva su resolucion
-               "-vf", f"scale='if(gt(iw,ih),-2,min({MAX_SHORT_SIDE},iw))':'if(gt(iw,ih),min({MAX_SHORT_SIDE},ih),-2)'"]
+               "-vf", _scale_filter()]
     if fps:
         command += ["-fps_mode", "cfr", "-r", f"{fps:.3f}"]
     # -t: un archivo sin duracion en la cabecera pasa ffprobe, pero no se procesa mas alla del limite
@@ -147,12 +167,11 @@ def make_browser_playable(video_path: str) -> None:
         # OpenCV no llego a escribir el anotado: las metricas se devuelven igual
         logger.warning("Tracked video %s was not written", video_path)
         return
-    base, _ = os.path.splitext(video_path)
-    raw = f"{base}.raw.mp4"
+    raw = raw_path(video_path)
     os.replace(video_path, raw)
     try:
         _run(playable_command(raw, video_path))
-    except RuntimeError:
+    except (RuntimeError, OSError):
         # El video anotado es un extra: si falla la recodificacion se conserva el mp4v y las metricas siguen
         logger.exception("Could not make %s browser playable", video_path)
         os.replace(raw, video_path)

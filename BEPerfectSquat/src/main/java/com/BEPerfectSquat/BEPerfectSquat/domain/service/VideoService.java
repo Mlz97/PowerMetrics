@@ -70,20 +70,34 @@ public class VideoService {
             analysisRunner.analyze(sessionId, localFilePath, session.getExerciseType(), parameters);
         } catch (TaskRejectedException e) {
             // Cola llena: se deshace la subida para que el usuario pueda reintentar con la misma sesión
-            session.setState(AnalysisSessionState.WAITING);
-            session.setVideo(null);
-            videoRepository.delete(savedVideo);
-            analysisSessionRepository.save(session);
-            try {
-                storageService.delete(localFilePath);
-            } catch (StorageException deleteError) {
-                // Un fichero huérfano lo borra la retención; el cliente debe recibir el 503, no un 500
-                log.warn("Could not delete rejected upload {}", localFilePath, deleteError);
-            }
+            rollBackRejectedUpload(session, savedVideo, localFilePath);
             throw new AnalysisBusyException();
         }
 
         return savedVideo;
+    }
+
+    // Pase lo que pase con el fichero o la fila, la sesión vuelve a WAITING: si no, se quedaría en PROCESSING para siempre
+    private void rollBackRejectedUpload(AnalysisSession session, Video video, String localFilePath) {
+        session.setState(AnalysisSessionState.WAITING);
+        session.setVideo(null);
+        try {
+            try {
+                storageService.delete(localFilePath);
+            } catch (StorageException deleteError) {
+                // La fila se conserva sin sesión para que VideoRetentionJob siga viendo el fichero y lo borre a su plazo
+                log.warn("Could not delete rejected upload {}, left for retention", localFilePath, deleteError);
+                video.setSession(null);
+                videoRepository.save(video);
+                return;
+            }
+            videoRepository.deleteRowById(video.getId());
+        } catch (RuntimeException rollbackError) {
+            // El cliente debe recibir el 503, no un 500; el fichero ya no existe o queda registrado arriba
+            log.error("Could not roll back the video row of rejected upload {}", localFilePath, rollbackError);
+        } finally {
+            analysisSessionRepository.save(session);
+        }
     }
 
     public Video getVideoBySessionId(Long sessionId, String ownerId) {
