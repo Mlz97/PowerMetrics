@@ -60,7 +60,7 @@ function SessionRow({ session, profile }: { session: AnalysisSession; profile: U
           {metric ?? '—'}
         </span>
         <span className="muted" style={{ fontSize: 11 }}>
-          {jump ? 'cm best' : '1/s mean'}
+          {jump ? 'cm best' : 'm/s mean'}
         </span>
       </div>
     </div>

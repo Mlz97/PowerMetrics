@@ -64,8 +64,7 @@ function summarizeSquat(session: AnalysisSession, unit: WeightUnit): ResultSumma
     note,
     bars,
     stats: [
-      // Backend velocity is normalised to body size (1/s)
-      { label: 'Mean vel.', value: session.avgConcentricVelocity != null ? `${session.avgConcentricVelocity.toFixed(2)} 1/s` : NO_DATA },
+      { label: 'Mean vel.', value: session.avgConcentricVelocity != null ? `${session.avgConcentricVelocity.toFixed(2)} m/s` : NO_DATA },
       { label: 'Est. 1RM', value: session.estimatedRM != null ? formatWeight(session.estimatedRM, unit) : NO_DATA },
       { label: 'Vel. loss', value: fatigue != null ? `${Math.round(fatigue * 100)}%` : NO_DATA },
     ],

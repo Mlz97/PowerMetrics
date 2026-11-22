@@ -38,8 +38,7 @@ function squatTiles(stats: HomeStats, profile: UserProfile): Tile[] {
   const at = `at ${formatBodyWeight(profile.bodyWeightKg, profile.unit)}`;
   return [
     { label: 'Est. 1RM', value: s.best1RmKg != null ? formatWeightNumber(s.best1RmKg, profile.unit) : NO_DATA, unit: profile.unit, delta: rmDelta, up: rmUp },
-    // The backend reports concentric velocity normalised to body size (1/s), not m/s
-    { label: 'Best mean vel.', value: s.bestVelocity != null ? s.bestVelocity.toFixed(2) : NO_DATA, unit: '1/s', delta: velDelta, up: velUp },
+    { label: 'Best mean vel.', value: s.bestVelocity != null ? s.bestVelocity.toFixed(2) : NO_DATA, unit: 'm/s', delta: velDelta, up: velUp },
     { label: 'Valid reps', value: String(s.validReps), unit: 'reps', delta: 'last 30 days', up: false },
     { label: 'Relative 1RM', value: s.best1RmKg != null ? (s.best1RmKg / profile.bodyWeightKg).toFixed(2) : NO_DATA, unit: '×BW', delta: at, up: false },
   ];

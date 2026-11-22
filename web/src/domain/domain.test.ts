@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatMetric, metricsForLift, metricValue, rank, type CommunityEntry } from './community';
 import { historicCard, historyChart, homeStats, lastFinishedSession, parseCreatedAt } from './homeStats';
 import { flightTimeMs, sayersPeakPowerW } from './jumpMath';
-import { canContinue, emptyDraft, toProfile, withAge, withBodyWeight, withHeight } from './profile';
+import { canContinue, emptyDraft, toProfile, uploadParamsFor, withAge, withBodyWeight, withHeight } from './profile';
 import { summarize } from './resultSummary';
 import { dayOfMonth, monthShort, sessionHeadline, shortDate } from './sessionText';
 import { testSession } from './testSessions';
@@ -65,6 +65,18 @@ describe('profile draft', () => {
   });
 });
 
+describe('upload params', () => {
+  const profile = { name: 'Ana', age: 30, sex: 'FEMALE' as const, bodyWeightKg: 64, heightCm: 168, unit: 'kg' as const };
+
+  it('sends the load and the height for squats (height scales the velocity to m/s)', () => {
+    expect(uploadParamsFor('SQUAT', profile, 100)).toEqual({ weightKg: 100, heightCm: 168 });
+  });
+
+  it('keeps sending bodyweight and height for jumps', () => {
+    expect(uploadParamsFor('VERTICAL_JUMP', profile, 100)).toEqual({ bodyWeightKg: 64, heightCm: 168 });
+  });
+});
+
 describe('community', () => {
   const heavy: CommunityEntry = { name: 'Heavy', bodyWeightKg: 100, loadKg: 200, meanVelocity: 0.25, powerW: 2000 };
   const light: CommunityEntry = { name: 'Light', bodyWeightKg: 60, loadKg: 150 };
@@ -124,7 +136,7 @@ describe('result summary', () => {
     expect(summary.bars.map((b) => b.label)).toEqual(['0.60', '0.55', '0.50']);
     expect(summary.bars[0].tone).toBe('top');
     expect(summary.stats.map((s) => [s.label, s.value])).toEqual([
-      ['Mean vel.', '0.55 1/s'], ['Est. 1RM', '140 kg'], ['Vel. loss', '12%'],
+      ['Mean vel.', '0.55 m/s'], ['Est. 1RM', '140 kg'], ['Vel. loss', '12%'],
     ]);
   });
 

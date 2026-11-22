@@ -132,6 +132,7 @@ export const CONTENT = {
       title: 'Preguntas frecuentes',
       body: '¿Algo más? Escríbenos y te respondemos.',
       items: [
+        { q: '¿Cuándo cuenta una sentadilla como válida?', a: 'Como en la normativa IPF: cuando la cadera rompe la paralela, es decir, cuando el pliegue de la cadera baja por debajo de la parte superior de la rodilla. Lo comprobamos con los puntos de cadera y rodilla que detecta el modelo en el vídeo; las reps que no llegan se cuentan, pero se marcan como no válidas.' },
         { q: '¿Qué necesito para empezar?', a: 'Solo un móvil que grabe a 30 fps o más (mejor 60 fps) y un navegador. No hace falta instalar nada ni comprar sensores.' },
         { q: '¿Cómo de precisas son las medidas?', a: 'Grabando de lado, con el móvil quieto y la barra o el cuerpo entero en plano, las medidas son consistentes de una sesión a otra, que es lo que importa para seguir tu progreso.' },
         { q: '¿Qué pasa con mis vídeos?', a: 'Tus vídeos solo se usan para calcular las métricas y se borran automáticamente a los 7 días. Lo único que conservamos son los números de cada serie, y solo apareces en el ranking si tú decides publicar tus resultados.' },
@@ -170,7 +171,7 @@ export const CONTENT = {
       cancel: 'Cancelar',
       tipsTitle: 'Para un buen análisis',
       tips: {
-        squat: ['Graba de lado, a 2–3 m de la barra.', 'Que el disco se vea entero en todas las reps.', 'Una serie por vídeo.'],
+        squat: ['La rep es válida si la cadera rompe la paralela: el pliegue de la cadera por debajo de la parte superior de la rodilla (normativa IPF).', 'Graba de lado, a 2–3 m de la barra.', 'Que el disco se vea entero en todas las reps.', 'Una serie por vídeo.'],
         jump: ['Graba de lado, con el cuerpo entero en el plano.', 'Móvil quieto, mejor en trípode o en un banco.', 'Graba a 60 fps o más.'],
       },
       resultTitle: 'Resultado',
@@ -296,6 +297,7 @@ export const CONTENT = {
       title: 'Frequently asked',
       body: 'Anything else? Get in touch and we’ll answer.',
       items: [
+        { q: 'When does a squat count as valid?', a: 'As in the IPF rules: when the hip breaks parallel, that is, when the hip crease goes below the top of the knee. We check it with the hip and knee points the model detects in the video; reps that fall short are counted but marked as not valid.' },
         { q: 'What do I need to get started?', a: 'Just a phone that records at 30 fps or more (60 fps is better) and a browser. Nothing to install, no sensors to buy.' },
         { q: 'How accurate are the numbers?', a: 'Filmed side-on, with the phone still and the bar or your whole body in frame, the numbers stay consistent session to session, which is what matters for tracking progress.' },
         { q: 'What happens to my videos?', a: 'Your videos are only used to calculate your metrics and are deleted automatically after 7 days. All we keep are the numbers from each set, and you only appear on a leaderboard if you choose to publish your results.' },
@@ -334,7 +336,7 @@ export const CONTENT = {
       cancel: 'Cancel',
       tipsTitle: 'For a good analysis',
       tips: {
-        squat: ['Film side-on, 2–3 m from the bar.', 'Keep the whole plate in frame for every rep.', 'One set per video.'],
+        squat: ['A rep counts when the hip breaks parallel: the hip crease below the top of the knee (IPF rules).', 'Film side-on, 2–3 m from the bar.', 'Keep the whole plate in frame for every rep.', 'One set per video.'],
         jump: ['Film side-on with your whole body in frame.', 'Keep the phone still, ideally on a tripod or bench.', 'Record at 60 fps or more.'],
       },
       resultTitle: 'Result',

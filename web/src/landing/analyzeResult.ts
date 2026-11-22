@@ -14,7 +14,7 @@ export type JumpStats = {
   bestIndex: number;
 };
 
-/** What the landing result panel shows; `values` are rep velocities (1/s) or jump heights (cm). */
+/** What the landing result panel shows; `values` are rep velocities (m/s) or jump heights (cm). */
 export type LandingResult =
   | { exercise: Extract<Lift, 'squat'>; videoUrl: string; values: number[]; stats: SquatStats }
   | { exercise: Extract<Lift, 'jump'>; videoUrl: string; values: number[]; stats: JumpStats };

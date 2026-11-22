@@ -36,5 +36,17 @@ class AnalyzeErrorsTest(unittest.TestCase):
         self.assertEqual(ctx.exception.detail, "El archivo no contiene vídeo")
 
 
+class SquatRequestTest(unittest.TestCase):
+
+    def test_height_reaches_the_squat_analyzer(self):
+        request = PythonAnalysisRequest(sessionId=1, videoFilePath="/videos/a.mp4", exerciseType="SQUAT",
+                                        weightKg=190, heightCm=178)
+        with mock.patch.object(main, "SquatAnalyzer") as analyzer:
+            analyzer.return_value.analyze.return_value.validReps = 2
+            analyzer.return_value.analyze.return_value.totalReps = 2
+            main.analyze_video(request)
+        analyzer.assert_called_once_with(session_id=1, video_path="/videos/a.mp4", weight_kg=190, height_cm=178)
+
+
 if __name__ == "__main__":
     unittest.main()

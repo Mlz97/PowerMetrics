@@ -4,7 +4,7 @@ import { processedVideoUrl } from '../api/client';
 import { Segmented, Stepper } from '../components/atoms';
 import { ErrorCard, ProcessingCard, TipList, UploadDropZone } from '../components/molecules';
 import { ResultSheet } from '../components/organisms/ResultSheet';
-import type { UserProfile } from '../domain/profile';
+import { uploadParamsFor, type UserProfile } from '../domain/profile';
 import { summarize } from '../domain/resultSummary';
 import type { ExerciseType } from '../domain/types';
 import { formatWeight } from '../domain/units';
@@ -13,6 +13,7 @@ import { useProfile } from '../hooks/ProfileContext';
 import { historyPath } from '../routes';
 
 const SQUAT_TIPS = [
+  'A rep counts when the hip breaks parallel: the hip crease below the top of the knee (IPF rules).',
   'Film side-on, 2–3 m from the bar.',
   'Keep the whole plate in frame for every rep.',
   'One set per video. Trim long pauses before uploading.',
@@ -124,12 +125,12 @@ export function AnalyzePage({ profile }: { profile: UserProfile }) {
       loadKg={loadKg}
       onLoadChange={(delta) => setLoadKg((kg) => Math.min(400, Math.max(20, kg + delta)))}
       profile={profile}
-      // Jumps need bodyweight (power) and height (pixel to cm scale); squats need the load
+      // Height scales pixels to metres for both lifts; jumps add bodyweight (power), squats the load
       onFile={(file) =>
         analyze(
           file,
           lift,
-          lift === 'VERTICAL_JUMP' ? { bodyWeightKg: profile.bodyWeightKg, heightCm: profile.heightCm } : { weightKg: loadKg },
+          uploadParamsFor(lift, profile, loadKg),
         )
       }
       onRetry={clear}

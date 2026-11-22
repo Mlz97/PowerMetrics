@@ -63,3 +63,14 @@ export function toProfile(draft: ProfileDraft): UserProfile | null {
     unit: draft.unit,
   };
 }
+
+/** What the analysis needs from the profile: height scales pixels to metres for both lifts (velocity in m/s, jump height). */
+export function uploadParamsFor(
+  lift: 'SQUAT' | 'VERTICAL_JUMP',
+  profile: Pick<UserProfile, 'bodyWeightKg' | 'heightCm'>,
+  loadKg: number,
+): { weightKg?: number; bodyWeightKg?: number; heightCm: number } {
+  return lift === 'VERTICAL_JUMP'
+    ? { bodyWeightKg: profile.bodyWeightKg, heightCm: profile.heightCm }
+    : { weightKg: loadKg, heightCm: profile.heightCm };
+}

@@ -13,8 +13,7 @@ import { BarChart, Eyebrow, Segmented, type Bar } from './ui';
 
 const HEIGHT_MIN = 120;
 const HEIGHT_MAX = 230;
-/** The concentric velocity is 1 / rise time until the API can scale it to metres (see docs/PENDIENTES.md) */
-const VELOCITY_UNIT = '1/s';
+const VELOCITY_UNIT = 'm/s';
 
 const api: AnalysisApi = { readVideoDuration, createSession, uploadVideo, getSession };
 
