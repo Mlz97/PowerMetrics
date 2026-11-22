@@ -64,7 +64,7 @@ El esquema lo crea y lo cambia **Flyway** al arrancar el API, con los scripts de
 docker compose -f deploy/docker-compose.yml exec postgres pg_dump -U pwrmetrics pwrmetrics > pwrmetrics-$(date +%F).sql
 ```
 
-Los vídeos no se copian: se borran solos a los `PWR_RETENTION_DAYS` días.
+Los vídeos no se copian: se borran en cuanto termina su análisis (y, si un borrado falla, a los `PWR_RETENTION_DAYS` días).
 
 ## Ajustes
 
@@ -77,6 +77,8 @@ Todas las variables están en `deploy/.env.example`. Las que más se tocan:
 | `PWR_ANALYSIS_QUEUE_CAPACITY` | 10 | Análisis en espera antes de responder 503 |
 | `PWR_ANALYSIS_CPUS` | 2 | CPUs que puede usar el contenedor de análisis |
 | `PWR_MAX_VIDEO_SECONDS` | 60 | Vídeos más largos terminan en `ERROR` (la web los rechaza antes de subir si puede leer la duración) |
-| `PWR_RETENTION_DAYS` | 7 | Días que se guardan los vídeos |
+| `PWR_RETENTION_DAYS` | 7 | Red de seguridad: borra vídeos que no se pudieron borrar al terminar su análisis |
+| `PWR_MAX_ANALYSIS_SECONDS` (analysis) | 600 | Límite del análisis fotograma a fotograma; al pasarlo, `ERROR ANALYSIS_TIMEOUT` |
+| `PWR_ANALYSIS_READ_TIMEOUT_SECONDS` (api) | 720 | Espera máxima del backend a Python; debe superar `PWR_MAX_ANALYSIS_SECONDS` |
 
 El tamaño máximo de subida (200 MB) está en tres sitios que deben coincidir: `application.properties`, `request_body max_size` del `Caddyfile` y `MAX_UPLOAD_BYTES` en `web/src/api/uploadRules.ts`.

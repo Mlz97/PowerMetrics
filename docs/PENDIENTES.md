@@ -25,7 +25,9 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [ ] **numpy en la imagen de análisis**: el venv local funciona con numpy 2.5.4 y `mediapipe==0.10.14`; si `pip install` en Docker resuelve otra versión incompatible, fijar `numpy` en `requirements.txt`.
 - [ ] **Mensaje de error del análisis**: un vídeo rechazado por Python (demasiado largo, sin pista de vídeo) deja la sesión en `ERROR` sin decir por qué; la web muestra un mensaje genérico. Guardar el motivo en la sesión.
 - [ ] **App Android y la cookie de propietario**: OkHttp no guarda cookies por defecto, así que cada petición recibe un `pwr_cid` nuevo y la app no ve su historial. Añadir un `CookieJar` persistente.
-- [ ] **Avisos legales**: la bienvenida explica la retención de 7 días y que no hay cuenta; falta una política de privacidad completa (los vídeos de personas son datos personales).
+- [ ] **Política de privacidad**: rellenar Facilita RGPD con el inventario de [PRIVACIDAD.md](PRIVACIDAD.md) y publicarla en el enlace "Privacidad" del pie; allí están los datos que faltan (responsable, VPS, edad mínima, conservación de métricas, "Borrar mi historial").
+- [ ] **No generar el vídeo anotado**: con el borrado al terminar nadie lo ve, pero Python lo sigue dibujando y recodificando; quitarlo ahorraría CPU y tiempo de análisis.
+- [ ] **El límite de análisis no cubre ffmpeg**: `PWR_MAX_ANALYSIS_SECONDS` se comprueba en el bucle de fotogramas; la normalización y la recodificación final (hasta 300 s cada una) pueden alargar el total, y si el backend corta antes (720 s) Python sigue trabajando.
 - [ ] **Sesiones sin propietario**: las creadas antes del cambio tienen `owner_id` nulo y nadie las ve. En local da igual (H2 en memoria); si alguna base de datos ya tenía datos, asignarlas o borrarlas.
 - [ ] **IP real detrás de Caddy**: el límite por IP confía en que Caddy sobrescriba el `X-Forwarded-For` del cliente y en que Tomcat trate la red de Docker (172.16/12) como proxy interno. Son los valores por defecto de ambos, pero nada del repositorio los fija.
 - [ ] **IPv6 y límite por IP**: los buckets van por dirección completa; quien controle un /64 puede rotar direcciones. Agrupar IPv6 por prefijo si aparece abuso.
@@ -70,6 +72,7 @@ Avisos no bloqueantes que siguen vigentes tras `fix/review-advisories` (`odd/tas
 
 - [x] **Migraciones con Flyway.** `V1__init.sql` con el esquema actual; Hibernate pasa a `ddl-auto=validate`. Perfil `local` contra PostgreSQL en la máquina de desarrollo.
 - [x] **Persistencia real.** Perfil `prod` con PostgreSQL (Docker Compose); en local sigue H2 en memoria. Los vídeos se borran a los 7 días (`VideoRetentionJob`). (561b7f0, 0ccd1c9)
+- [x] **Robustez para la beta** (`odd/tasks/beta-robustness.md`): motivo del error por código, límite de tiempo del análisis, reintento ante 429, apagado ordenado y recuperación al arrancar, y borrado de los vídeos en cuanto termina el análisis.
 - [x] **Histórico y Estadísticas.** `GET /session` lista las sesiones (la más reciente primero) y las dos pantallas lo usan; las estadísticas solo cuentan sesiones `FINISHED`. (884d3cf)
 - [ ] **Velocidad real.** `concentricVelocity` es `1 / tiempo de subida` (1/s), no m/s. Para tener m/s hace falta una escala (altura del usuario, diámetro del disco...).
 - [ ] **Calibrar la regla de profundidad** con vídeos reales: usa centros articulares de MediaPipe y no la cresta de la cadera ni la parte superior de la rodilla.
