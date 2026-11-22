@@ -3,6 +3,8 @@ package com.BEPerfectSquat.BEPerfectSquat.domain.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,6 +12,7 @@ import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.Video;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.JumpDetail;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.RepDetail;
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisErrorCode;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.ExerciseType;
 import com.BEPerfectSquat.BEPerfectSquat.domain.exception.AnalysisSessionNotFoundException;
@@ -17,13 +20,18 @@ import com.BEPerfectSquat.BEPerfectSquat.domain.repository.AnalysisSessionReposi
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.dto.PythonAnalysisResponse;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.dto.PythonJumpDetail;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.dto.PythonRepDetail;
+import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageService;
 
 @Service
 public class AnalysisSessionService {
-    private final AnalysisSessionRepository analysisSessionRepository;
+    private static final Logger log = LoggerFactory.getLogger(AnalysisSessionService.class);
 
-    public AnalysisSessionService(AnalysisSessionRepository analysisSessionRepository) {
+    private final AnalysisSessionRepository analysisSessionRepository;
+    private final StorageService storageService;
+
+    public AnalysisSessionService(AnalysisSessionRepository analysisSessionRepository, StorageService storageService) {
         this.analysisSessionRepository = analysisSessionRepository;
+        this.storageService = storageService;
     }
 
     public AnalysisSession createSession(ExerciseType exerciseType, String ownerId) {
@@ -102,20 +110,48 @@ public class AnalysisSessionService {
 
         session.setState(AnalysisSessionState.FINISHED);
 
-        // Si ruta del vídeo procesado->actualizar el video asociado
+        // Se registra la ruta del vídeo anotado para que, si no se puede borrar, la retención lo encuentre
         Video video = session.getVideo();
         if (video != null && response.getProcessedVideoFilePath() != null && !response.getProcessedVideoFilePath().isBlank()) {
             video.setProcessedFilePath(response.getProcessedVideoFilePath());
         }
+        discardVideoFiles(session);
 
         return analysisSessionRepository.save(session);
     }
 
     @Transactional
-    public void markAsError(Long id) {
+    public void markAsError(Long id, AnalysisErrorCode code) {
         AnalysisSession session = analysisSessionRepository.findById(id)
                 .orElseThrow(() -> new AnalysisSessionNotFoundException(id));
         session.setState(AnalysisSessionState.ERROR);
+        session.setErrorCode(code);
+        discardVideoFiles(session);
         analysisSessionRepository.save(session);
+    }
+
+    // Opción A de privacidad: al terminar el análisis (FINISHED o ERROR) no se guarda ningún vídeo.
+    // Un fallo al borrar nunca cambia el resultado: la ruta se conserva y VideoRetentionJob lo reintenta.
+    private void discardVideoFiles(AnalysisSession session) {
+        Video video = session.getVideo();
+        if (video == null) {
+            return;
+        }
+        if (video.getProcessedFilePath() != null && deleteQuietly(session.getId(), video.getProcessedFilePath())) {
+            video.setProcessedFilePath(null);
+        }
+        if (video.getFilePath() != null && deleteQuietly(session.getId(), video.getFilePath())) {
+            video.setFilePath(null);
+        }
+    }
+
+    private boolean deleteQuietly(Long sessionId, String filePath) {
+        try {
+            storageService.delete(filePath);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Could not delete video file of session {}, left for retention", sessionId, e);
+            return false;
+        }
     }
 }

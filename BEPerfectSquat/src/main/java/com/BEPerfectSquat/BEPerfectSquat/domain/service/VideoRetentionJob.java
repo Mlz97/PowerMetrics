@@ -15,7 +15,9 @@ import com.BEPerfectSquat.BEPerfectSquat.domain.repository.VideoRepository;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageException;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageService;
 
-// Los vídeos son datos personales y ocupan disco: se borran tras pwr.retention.days, las métricas de la sesión se conservan
+// Los vídeos son datos personales y ocupan disco. Se borran al terminar el análisis (AnalysisSessionService);
+// este job es la red de seguridad para los que no se pudieron borrar: tras pwr.retention.days los vuelve a intentar.
+// Las métricas de la sesión se conservan
 @Service
 public class VideoRetentionJob {
     private static final Logger log = LoggerFactory.getLogger(VideoRetentionJob.class);
@@ -42,15 +44,21 @@ public class VideoRetentionJob {
     public int purgeExpiredVideos() {
         LocalDateTime cutoff = LocalDateTime.now(clock).minusDays(retentionDays);
         int purged = 0;
-        for (Video video : videoRepository.findByUploadedAtBeforeAndFilePathIsNotNull(cutoff)) {
+        for (Video video : videoRepository.findExpiredWithFiles(cutoff)) {
+            if (video.getFilePath() == null && video.getProcessedFilePath() == null) {
+                continue;
+            }
             try {
                 // El anotado primero: si falla, el original y sus rutas siguen intactos y se reintenta entero
                 if (video.getProcessedFilePath() != null) {
                     storageService.delete(video.getProcessedFilePath());
                     video.setProcessedFilePath(null);
                 }
-                storageService.delete(video.getFilePath());
-                video.setFilePath(null);
+                // El original puede faltar ya: el análisis lo borró pero no pudo borrar el anotado
+                if (video.getFilePath() != null) {
+                    storageService.delete(video.getFilePath());
+                    video.setFilePath(null);
+                }
             } catch (StorageException e) {
                 // Se reintenta en la siguiente ejecución
                 log.warn("Could not purge video {}", video.getId(), e);

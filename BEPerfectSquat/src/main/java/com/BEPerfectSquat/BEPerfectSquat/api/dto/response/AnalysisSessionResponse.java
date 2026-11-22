@@ -6,6 +6,7 @@ import java.util.List;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.JumpDetail;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.RepDetail;
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisErrorCode;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.ExerciseType;
 
@@ -36,6 +37,9 @@ public class AnalysisSessionResponse {
     private List<JumpResponse> jumps;
 
     private Double fatigueIndex;
+
+    // null salvo en ERROR
+    private AnalysisErrorCode errorCode;
 
     public record RepResponse(Integer repNumber, Boolean valid, Double minHipAngle, Double minKneeAngle,
                               Double concentricVelocity) {
@@ -79,6 +83,9 @@ public class AnalysisSessionResponse {
         response.peakPowerW = analysisSession.getPeakPowerW();
         response.jumps = analysisSession.getJumpDetails().stream().map(JumpResponse::from).toList();
         response.fatigueIndex = analysisSession.getFatigueIndex();
+        response.errorCode = analysisSession.getState() == AnalysisSessionState.ERROR
+                ? analysisSession.getErrorCode()
+                : null;
         return response;
     }
 
@@ -160,5 +167,9 @@ public class AnalysisSessionResponse {
 
     public Double getFatigueIndex() {
         return fatigueIndex;
+    }
+
+    public AnalysisErrorCode getErrorCode() {
+        return errorCode;
     }
 }

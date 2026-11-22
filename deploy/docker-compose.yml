@@ -23,6 +23,8 @@ services:
   api:
     build: ../BEPerfectSquat
     restart: unless-stopped
+    # Graceful shutdown: 30 s to drain HTTP requests + 30 s for running analyses (default is only 10 s)
+    stop_grace_period: 60s
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}

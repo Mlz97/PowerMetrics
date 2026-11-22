@@ -10,7 +10,11 @@ import org.springframework.core.io.ByteArrayResource;
 
 import org.springframework.mock.web.MockMultipartFile;
 
+import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.Video;
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import com.BEPerfectSquat.BEPerfectSquat.domain.service.VideoService;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageService;
 
@@ -47,6 +51,31 @@ public class VideoControllerTest {
     @Test
     void downloadWithoutProcessedVideoReturnsNotFound() throws Exception {
         when(videoService.getVideoBySessionId(eq(1L), anyString())).thenReturn(new Video());
+
+        mockMvc.perform(get("/video/download/1"))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AnalysisSessionState.class, names = {"FINISHED", "ERROR"})
+    void endedSessionNeverServesAVideo(AnalysisSessionState state) throws Exception {
+        // Even if deleting the annotated file failed and its path is still stored for retention
+        AnalysisSession session = new AnalysisSession();
+        session.setState(state);
+        Video video = new Video();
+        video.setSession(session);
+        video.setProcessedFilePath("/videos/a_analyzed.mp4");
+        when(videoService.getVideoBySessionId(eq(1L), anyString())).thenReturn(video);
+
+        mockMvc.perform(get("/video/download/1"))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(storageService);
+    }
+
+    @Test
+    void sessionWithoutVideoReturnsNotFound() throws Exception {
+        when(videoService.getVideoBySessionId(eq(1L), anyString())).thenReturn(null);
 
         mockMvc.perform(get("/video/download/1"))
                 .andExpect(status().isNotFound());

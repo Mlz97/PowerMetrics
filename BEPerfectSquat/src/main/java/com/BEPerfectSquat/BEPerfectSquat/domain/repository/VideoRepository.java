@@ -17,6 +17,10 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
 
     List<Video> findByUploadedAtBeforeAndFilePathIsNotNull(LocalDateTime cutoff);
 
+    // Red de seguridad de la retención: cualquier vídeo que aún apunte a un fichero, original o anotado
+    @Query("select v from Video v where v.uploadedAt < :cutoff and (v.filePath is not null or v.processedFilePath is not null)")
+    List<Video> findExpiredWithFiles(@Param("cutoff") LocalDateTime cutoff);
+
     // delete(video) carga la sesion, y su cascade ALL vuelve a guardar el video: el borrado se deshace en silencio
     @Modifying
     @Transactional

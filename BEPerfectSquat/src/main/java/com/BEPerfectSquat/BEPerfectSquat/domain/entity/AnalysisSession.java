@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisErrorCode;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.ExerciseType;
 
@@ -82,6 +83,11 @@ public class AnalysisSession {
 
     @Column(name = "peak_power_w")
     private Double peakPowerW;
+
+    // Solo en ERROR: por qué falló el análisis
+    @Enumerated(EnumType.STRING)
+    @Column(name = "error_code", length = 40)
+    private AnalysisErrorCode errorCode;
 
     public Long getId() {
         return id;
@@ -265,5 +271,13 @@ public class AnalysisSession {
 
     public void setPeakPowerW(Double peakPowerW) {
         this.peakPowerW = peakPowerW;
+    }
+
+    public AnalysisErrorCode getErrorCode() {
+        return errorCode;
+    }
+
+    public void setErrorCode(AnalysisErrorCode errorCode) {
+        this.errorCode = errorCode;
     }
 }

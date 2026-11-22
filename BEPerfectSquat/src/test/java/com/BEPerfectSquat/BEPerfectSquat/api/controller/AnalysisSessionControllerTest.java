@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,6 +34,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.JumpDetail;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.RepDetail;
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisErrorCode;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.ExerciseType;
 import com.BEPerfectSquat.BEPerfectSquat.domain.exception.AnalysisBusyException;
@@ -307,6 +310,47 @@ class AnalysisSessionControllerTest {
         mockMvc.perform(get("/session"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void failedSessionExplainsWhy() throws Exception {
+        AnalysisSession session = session(ExerciseType.SQUAT, AnalysisSessionState.ERROR);
+        session.setErrorCode(AnalysisErrorCode.VIDEO_TOO_LONG);
+        when(analysisSessionService.getSessionById(eq(1L), anyString())).thenReturn(session);
+
+        mockMvc.perform(get("/session/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("ERROR"))
+                .andExpect(jsonPath("$.errorCode").value("VIDEO_TOO_LONG"));
+    }
+
+    @Test
+    void sessionListCarriesErrorCodes() throws Exception {
+        AnalysisSession failed = session(ExerciseType.SQUAT, AnalysisSessionState.ERROR);
+        failed.setErrorCode(AnalysisErrorCode.ANALYSIS_TIMEOUT);
+        AnalysisSession finished = session(ExerciseType.SQUAT, AnalysisSessionState.FINISHED);
+        finished.setId(2L);
+        when(analysisSessionService.listSessions(anyString())).thenReturn(List.of(failed, finished));
+
+        mockMvc.perform(get("/session"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].errorCode").value("ANALYSIS_TIMEOUT"))
+                .andExpect(jsonPath("$[1]", hasKey("errorCode")))
+                .andExpect(jsonPath("$[1].errorCode").value(nullValue()));
+    }
+
+    @Test
+    void errorCodeIsNullUnlessTheSessionFailed() throws Exception {
+        // A code left over from an earlier state never leaks into a non-ERROR session
+        AnalysisSession session = session(ExerciseType.SQUAT, AnalysisSessionState.PROCESSING);
+        session.setErrorCode(AnalysisErrorCode.ANALYSIS_INTERRUPTED);
+        when(analysisSessionService.getSessionById(eq(1L), anyString())).thenReturn(session);
+
+        mockMvc.perform(get("/session/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("PROCESSING"))
+                .andExpect(jsonPath("$", hasKey("errorCode")))
+                .andExpect(jsonPath("$.errorCode").value(nullValue()));
     }
 
     @Test
