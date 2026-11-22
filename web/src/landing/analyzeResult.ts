@@ -1,4 +1,3 @@
-import { processedVideoUrl } from '../api/client';
 import { MAX_UPLOAD_BYTES, MAX_VIDEO_SECONDS } from '../api/uploadRules';
 import type { AnalysisSession } from '../domain/types';
 import type { Lift } from './content';
@@ -14,10 +13,13 @@ export type JumpStats = {
   bestIndex: number;
 };
 
-/** What the landing result panel shows; `values` are rep velocities (m/s) or jump heights (cm). */
+/**
+ * What the landing result panel shows; `values` are rep velocities (m/s) or jump heights (cm).
+ * Metrics only: the server deletes the video as soon as the analysis ends.
+ */
 export type LandingResult =
-  | { exercise: Extract<Lift, 'squat'>; videoUrl: string; values: number[]; stats: SquatStats }
-  | { exercise: Extract<Lift, 'jump'>; videoUrl: string; values: number[]; stats: JumpStats };
+  | { exercise: Extract<Lift, 'squat'>; values: number[]; stats: SquatStats }
+  | { exercise: Extract<Lift, 'jump'>; values: number[]; stats: JumpStats };
 
 const present = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
@@ -30,7 +32,6 @@ export function velocityLossPct(values: number[]): number {
 }
 
 export function toLandingResult(session: AnalysisSession): LandingResult {
-  const videoUrl = processedVideoUrl(session.id);
   if (session.exerciseType === 'VERTICAL_JUMP') {
     const jumps = (session.jumps ?? []).filter((j) => present(j.heightFlightCm));
     const values = jumps.map((j) => j.heightFlightCm as number);
@@ -39,7 +40,6 @@ export function toLandingResult(session: AnalysisSession): LandingResult {
     const bestFlight = jumps[bestIndex]?.flightTime;
     return {
       exercise: 'jump',
-      videoUrl,
       values,
       stats: {
         bestHeight: session.bestJumpHeightCm ?? best,
@@ -53,7 +53,6 @@ export function toLandingResult(session: AnalysisSession): LandingResult {
   const values = (session.reps ?? []).map((r) => r.concentricVelocity).filter(present);
   return {
     exercise: 'squat',
-    videoUrl,
     values,
     stats: {
       meanVelocity: session.avgConcentricVelocity ?? mean(values),

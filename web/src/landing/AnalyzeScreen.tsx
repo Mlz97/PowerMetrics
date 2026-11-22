@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { createSession, getSession, uploadVideo } from '../api/client';
-import { runAnalysis, type AnalysisApi } from '../hooks/analysisRun';
+import { failureCodeOf, runAnalysis, type AnalysisApi } from '../hooks/analysisRun';
 import { readVideoDuration } from '../hooks/readVideoDuration';
 import { paths } from '../routes';
 import '../styles/analyze.css';
 import { fileProblem, toLandingResult, type FileProblem, type LandingResult } from './analyzeResult';
-import type { Lift } from './content';
+import { failureMessage, type Lift } from './content';
 import type { Copy } from './copy';
 import { useLandingCopy } from './LandingPage';
 import { BarChart, Eyebrow, Segmented, type Bar } from './ui';
@@ -238,6 +238,7 @@ function ResultPanel({
   stage,
   exercise,
   result,
+  errorText,
   onRetry,
   onReset,
 }: {
@@ -247,6 +248,7 @@ function ResultPanel({
   stage: Stage;
   exercise: Lift;
   result: LandingResult | null;
+  errorText: string;
   onRetry: () => void;
   onReset: () => void;
 }) {
@@ -270,7 +272,7 @@ function ResultPanel({
             ) : (
               <>
                 <span className="lp-an-screen__title">{a.errorTitle}</span>
-                <span className="lp-an-screen__body">{a.errorBody}</span>
+                <span className="lp-an-screen__body">{errorText}</span>
                 <button type="button" onClick={onRetry} className="lp-an-retry">
                   {a.retry}
                 </button>
@@ -298,7 +300,6 @@ function ResultPanel({
 
         {phase === 'done' && result && (
           <>
-            <video src={result.videoUrl} controls playsInline autoPlay muted loop className="lp-an-video" />
             <div className="lp-an-stats">
               {statCards(a, result).map((s) => (
                 <div key={s.k} className="lp-an-stat">
@@ -340,7 +341,7 @@ function ResultPanel({
 /* ---------- Page ---------- */
 
 export function AnalyzeScreen() {
-  const { t } = useLandingCopy();
+  const { t, lang } = useLandingCopy();
   const a = t.analyze;
   const [exercise, setExercise] = useState<Lift>('squat');
   const [load, setLoad] = useState('100');
@@ -353,6 +354,7 @@ export function AnalyzeScreen() {
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState<Stage>('upload');
   const [result, setResult] = useState<LandingResult | null>(null);
+  const [failureCode, setFailureCode] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -387,6 +389,7 @@ export function AnalyzeScreen() {
     setProgress(0);
     setStage('upload');
     setResult(null);
+    setFailureCode(null);
     if (window.matchMedia('(max-width: 1023px)').matches) {
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -408,6 +411,7 @@ export function AnalyzeScreen() {
       if (err instanceof DOMException && err.name === 'AbortError') setPhase('idle');
       else {
         console.error(err);
+        setFailureCode(failureCodeOf(err));
         setPhase('error');
       }
     }
@@ -546,6 +550,7 @@ export function AnalyzeScreen() {
               stage={stage}
               exercise={result?.exercise ?? exercise}
               result={result}
+              errorText={failureMessage(lang, failureCode)}
               onRetry={() => void run()}
               onReset={reset}
             />

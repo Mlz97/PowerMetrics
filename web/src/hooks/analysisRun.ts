@@ -1,15 +1,19 @@
 import type { UploadParams } from '../api/client';
-import { ApiError } from '../api/errors';
+import { AnalysisFailedError, ApiError, GENERIC_ANALYSIS_FAILURE } from '../api/errors';
 import { uploadProblem } from '../api/uploadRules';
 import type { AnalysisSession, ExerciseType } from '../domain/types';
 
 export const POLL_INTERVAL_MS = 2000;
-export const ANALYSIS_TIMEOUT_MS = 10 * 60 * 1000;
-/** Consecutive failed polls tolerated before giving up; the server keeps analyzing meanwhile. */
+/** Client-side limit for one analysis after the upload, queue wait included; the server gives up well before. */
+export const ANALYSIS_TIMEOUT_MS = 30 * 60 * 1000;
+/** Consecutive failed polls tolerated before giving up; the server keeps analyzing meanwhile. 429s don't count. */
 export const MAX_POLL_FAILURES = 3;
 
-export const ANALYSIS_FAILED = 'The video analysis failed. Check the filming tips and try again.';
+export const ANALYSIS_FAILED = GENERIC_ANALYSIS_FAILURE;
 export const ANALYSIS_TOO_LONG = 'The analysis is taking too long. Try again later.';
+
+/** The session's errorCode behind a failed run (ANALYSIS_TIMEOUT when the client gave up waiting), or null. */
+export const failureCodeOf = (error: unknown): string | null => (error instanceof AnalysisFailedError ? error.code : null);
 
 /** What one analysis needs from the outside world; the real implementation is the API client. */
 export interface AnalysisApi {
@@ -55,25 +59,35 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
 /** Network errors and 5xx are worth another poll; anything else (404, 409...) is final. */
 const isTransient = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status >= 500);
 
-/** Polls the session until FINISHED or ERROR, tolerating up to MAX_POLL_FAILURES transient failures in a row. */
+/** A rate-limited poll: the server is fine, we just have to wait as long as it asks. */
+const isThrottled = (error: unknown): error is ApiError => error instanceof ApiError && error.status === 429;
+
+/**
+ * Polls the session until FINISHED or ERROR, tolerating up to MAX_POLL_FAILURES transient failures in a row.
+ * A 429 is not a failure: the next poll waits for Retry-After (at least the poll interval), never past the deadline.
+ */
 export async function waitForAnalysis(api: AnalysisApi, sessionId: number, signal: AbortSignal): Promise<AnalysisSession> {
   const deadline = Date.now() + ANALYSIS_TIMEOUT_MS;
   let failures = 0;
   while (Date.now() < deadline) {
     throwIfAborted(signal);
+    let wait = POLL_INTERVAL_MS;
     try {
       const session = await api.getSession(sessionId, signal);
       throwIfAborted(signal);
       failures = 0;
       if (session.state === 'FINISHED') return session;
-      if (session.state === 'ERROR') throw new Error(ANALYSIS_FAILED);
+      if (session.state === 'ERROR') throw new AnalysisFailedError(session.errorCode ?? null);
     } catch (error) {
       if (signal.aborted) throw cancelled();
-      if (!isTransient(error) || ++failures >= MAX_POLL_FAILURES) throw error;
+      if (isThrottled(error)) wait = Math.max(POLL_INTERVAL_MS, (error.retryAfterSeconds ?? 0) * 1000);
+      else if (!isTransient(error) || ++failures >= MAX_POLL_FAILURES) throw error;
     }
-    await sleep(POLL_INTERVAL_MS, signal);
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    await sleep(Math.min(wait, left), signal);
   }
-  throw new Error(ANALYSIS_TOO_LONG);
+  throw new AnalysisFailedError('ANALYSIS_TIMEOUT', ANALYSIS_TOO_LONG);
 }
 
 /**

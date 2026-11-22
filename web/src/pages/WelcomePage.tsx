@@ -73,8 +73,8 @@ export function WelcomeView({ onFinish }: { onFinish: () => void }) {
         </p>
         {last && (
           <p className="privacy-note">
-            No account needed. Your profile stays in this browser; uploaded videos are deleted after 7 days and only this
-            browser can see your sessions.
+            No account needed. Your profile stays in this browser; uploaded videos are deleted as soon as the analysis
+            ends and only this browser can see your sessions.
           </p>
         )}
       </div>

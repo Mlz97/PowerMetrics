@@ -422,14 +422,6 @@
   text-transform: uppercase;
   color: var(--pm-text-secondary);
 }
-.lp-an-video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border: 1px solid var(--pm-line);
-  border-radius: 18px;
-  background: #000;
-  object-fit: contain;
-}
 .lp-an-stats {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiErrorFrom } from './errors';
+import { analysisErrorMessage, apiErrorFrom } from './errors';
 import { MAX_UPLOAD_BYTES, uploadProblem } from './uploadRules';
 
 describe('API errors', () => {
@@ -42,6 +42,37 @@ describe('API errors', () => {
     expect(apiErrorFrom(400, '{"error":"BAD_REQUEST"}', null).message).toBe(
       'That file is not a supported video. Use MP4, MOV, M4V or WEBM.',
     );
+  });
+});
+
+describe('Retry-After', () => {
+  it('keeps the seconds to wait on the error', () => {
+    expect(apiErrorFrom(429, '{"error":"TOO_MANY_REQUESTS"}', '30').retryAfterSeconds).toBe(30);
+  });
+
+  it('is null when the header is missing or not a number of seconds', () => {
+    expect(apiErrorFrom(429, '', null).retryAfterSeconds).toBeNull();
+    expect(apiErrorFrom(429, '', 'Wed, 21 Oct 2026 07:28:00 GMT').retryAfterSeconds).toBeNull();
+  });
+});
+
+describe('analysis failure messages', () => {
+  it.each([
+    ['VIDEO_TOO_LONG', 'This video is longer than 60 s. Trim it to one set, under 60 s, and try again.'],
+    ['NO_VIDEO_TRACK', 'That file has no video in it. Upload the clip straight from your camera roll (MP4, MOV, M4V or WEBM).'],
+    ['VIDEO_UNREADABLE', "We couldn't read that video. Export it again as MP4 or MOV from your gallery and try again."],
+    ['NO_PERSON_DETECTED', "We couldn't see you in the video. Film your whole body side-on or at 45º, with good light, and try again."],
+    ['ANALYSIS_TIMEOUT', 'The analysis took too long. Trim the video to just the set, under 60 s, and try again.'],
+    ['ANALYSIS_INTERRUPTED', 'The analysis was interrupted by a server restart. Upload the video again.'],
+    ['ANALYSIS_FAILED', 'The video analysis failed. Check the filming tips and try again.'],
+  ])('explains %s', (code, message) => {
+    expect(analysisErrorMessage(code)).toBe(message);
+  });
+
+  it('falls back to the generic message for an unknown or missing code', () => {
+    const generic = 'The video analysis failed. Check the filming tips and try again.';
+    expect(analysisErrorMessage('SOMETHING_NEW')).toBe(generic);
+    expect(analysisErrorMessage(null)).toBe(generic);
   });
 });
 

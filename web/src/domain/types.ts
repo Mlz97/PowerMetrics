@@ -28,6 +28,8 @@ export interface AnalysisSession {
   state: SessionState;
   /** ISO local date-time without zone, e.g. "2026-10-20T10:15:30.123". */
   createdAt: string | null;
+  /** Why the analysis failed (VIDEO_TOO_LONG, NO_PERSON_DETECTED, ...); null unless state is ERROR. */
+  errorCode: string | null;
   videoFps?: number | null;
   lowFpsWarning?: boolean | null;
   totalReps?: number | null;
