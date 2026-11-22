@@ -81,11 +81,13 @@ class CheckProbeTest(unittest.TestCase):
     def test_rejects_file_without_video(self):
         with self.assertRaises(VideoRejected) as ctx:
             check_probe(ProbeResult(has_video=False, duration=5.0, fps=None), max_seconds=60)
+        self.assertEqual(ctx.exception.code, "NO_VIDEO_TRACK")
         self.assertEqual(str(ctx.exception), "El archivo no contiene vídeo")
 
     def test_rejects_too_long_video(self):
         with self.assertRaises(VideoRejected) as ctx:
             check_probe(ProbeResult(has_video=True, duration=75.2, fps=30.0), max_seconds=60)
+        self.assertEqual(ctx.exception.code, "VIDEO_TOO_LONG")
         self.assertEqual(str(ctx.exception), "El vídeo dura 75 s; el máximo es 60 s")
 
 

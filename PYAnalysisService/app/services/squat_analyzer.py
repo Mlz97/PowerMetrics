@@ -4,13 +4,14 @@ import logging
 import math
 from typing import Optional
 from models import PythonRepDetail, PythonAnalysisResponse
+from services.analysis_limits import Deadline, no_person_detected
 from services.frame_errors import FrameErrorLog
 from services.jump_metrics import resolve_fps
 from services.squat_metrics import (
     Ema, SideSelector, SquatRep, SquatRepCounter, SquatSample, aspect_corrected, joint_angle, summarize,
 )
-from services.video_normalizer import make_browser_playable, normalized_video
-from services.video_paths import analyzed_output_path
+from services.video_normalizer import make_browser_playable, normalized_video, video_unreadable
+from services.video_paths import analyzed_output_path, remove_partial_output
 
 logger = logging.getLogger(__name__)
 
@@ -99,14 +100,17 @@ class SquatAnalyzer:
 
     def analyze(self) -> PythonAnalysisResponse:
         # Se analiza una copia normalizada (H.264, FPS constante, ya rotada); el anotado sigue junto al original
+        deadline = Deadline.start()
         with normalized_video(self.video_path) as source:
-            return self._analyze(source)
+            return self._analyze(source, deadline)
 
-    def _analyze(self, source_path: str) -> PythonAnalysisResponse:
+    def _analyze(self, source_path: str, deadline: Deadline) -> PythonAnalysisResponse:
         cap = cv2.VideoCapture(source_path)
 
         if not cap.isOpened():
-            raise RuntimeError(f"OpenCV no pudo abrir el archivo de video: {self.video_path}")
+            cap.release()
+            logger.warning(f"OpenCV could not open video {self.video_path}")
+            raise video_unreadable()
 
         fps = resolve_fps(cap.get(cv2.CAP_PROP_FPS))
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -114,7 +118,16 @@ class SquatAnalyzer:
 
         out_path = analyzed_output_path(self.video_path)
         out = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*'mp4v'), fps, (width, height))
+        try:
+            return self._process(cap, out, out_path, fps, width, height, deadline)
+        except BaseException:
+            # Any failure (rejection, timeout or unexpected) leaves no partial annotated video behind
+            cap.release()
+            out.release()
+            remove_partial_output(out_path)
+            raise
 
+    def _process(self, cap, out, out_path, fps, width, height, deadline: Deadline) -> PythonAnalysisResponse:
         counter = SquatRepCounter(fps=fps, height_cm=self.height_cm)
         side_selector = SideSelector()
         knee_ema, hip_ema = Ema(), Ema()
@@ -122,12 +135,14 @@ class SquatAnalyzer:
 
         frame_errors = FrameErrorLog(logger)
         frame_index = 0
+        detected_frames = 0
 
         with self._open_pose() as pose:
             while cap.isOpened():
                 ret, frame = cap.read()
                 if not ret:
                     break
+                deadline.check()
                 frame_index += 1
 
                 image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -137,6 +152,7 @@ class SquatAnalyzer:
                 image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
 
                 if results.pose_landmarks:
+                    detected_frames += 1
                     try:
                         sample, side, knee_px = self._sample(results, frame_index, width, height,
                                                              side_selector, knee_ema, hip_ema)
@@ -165,6 +181,11 @@ class SquatAnalyzer:
         cap.release()
         frame_errors.log_summary(frame_index)
         out.release()
+        if frame_index == 0:
+            logger.warning(f"No frame could be read from video {self.video_path}")
+            raise video_unreadable()
+        if detected_frames == 0:
+            raise no_person_detected()
         make_browser_playable(out_path)
 
         metrics = summarize(counter, self.weight_kg)

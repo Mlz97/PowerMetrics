@@ -36,8 +36,8 @@ def analyze_video(request: PythonAnalysisRequest):
             logger.info(f"Returning analysis: {response.validReps}/{response.totalReps} valid reps for session {request.sessionId}")
         return response
     except VideoRejected as e:
-        logger.warning(f"Video rejected for session {request.sessionId}: {e}")
-        raise HTTPException(status_code=422, detail=str(e))
+        logger.warning(f"Video rejected for session {request.sessionId}: {e.code} {e.message}")
+        raise HTTPException(status_code=422, detail={"code": e.code, "message": e.message})
     except Exception as e:
         logger.exception(f"Error analyzing video {request.videoFilePath} for session {request.sessionId}: {e}")
         # El detalle (stderr de ffmpeg, rutas internas) queda en el log, no en la respuesta

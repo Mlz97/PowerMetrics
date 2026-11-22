@@ -27,13 +27,13 @@ class AnalyzeErrorsTest(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 500)
         self.assertEqual(ctx.exception.detail, "Analysis failed")
 
-    def test_rejected_video_keeps_its_user_facing_message(self):
-        with mock.patch.object(main, "SquatAnalyzer") as analyzer:
-            analyzer.return_value.analyze.side_effect = VideoRejected("El archivo no contiene vídeo")
+    def test_rejected_video_returns_its_code_and_user_facing_message(self):
+        with mock.patch.object(main, "SquatAnalyzer") as analyzer, self.assertLogs(main.logger, "WARNING"):
+            analyzer.return_value.analyze.side_effect = VideoRejected("NO_VIDEO_TRACK", "El archivo no contiene vídeo")
             with self.assertRaises(HTTPException) as ctx:
                 main.analyze_video(_request())
         self.assertEqual(ctx.exception.status_code, 422)
-        self.assertEqual(ctx.exception.detail, "El archivo no contiene vídeo")
+        self.assertEqual(ctx.exception.detail, {"code": "NO_VIDEO_TRACK", "message": "El archivo no contiene vídeo"})
 
 
 class SquatRequestTest(unittest.TestCase):
