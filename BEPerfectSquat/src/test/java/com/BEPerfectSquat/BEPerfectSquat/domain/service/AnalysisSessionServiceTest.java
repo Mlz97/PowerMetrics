@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -76,6 +78,29 @@ class AnalysisSessionServiceTest {
         assertNull(session.getVideo().getFilePath());
         assertNull(session.getVideo().getProcessedFilePath());
         verify(analysisSessionRepository).save(session);
+    }
+
+    @Test
+    void filesAreKeptWhenSavingTheResultFails() {
+        // Videos are deleted only once the result is stored: a failed save must not lose them
+        processingSessionWithVideo("/videos/k.mp4");
+        when(analysisSessionRepository.save(any(AnalysisSession.class))).thenThrow(new RuntimeException("db down"));
+
+        assertThrows(RuntimeException.class,
+                () -> analysisSessionService.updateSessionWithResults(1L, squatResult("/videos/k_analyzed.mp4")));
+
+        verify(storageService, never()).delete(anyString());
+    }
+
+    @Test
+    void filesAreKeptWhenSavingTheErrorFails() {
+        processingSessionWithVideo("/videos/m.mp4");
+        when(analysisSessionRepository.save(any(AnalysisSession.class))).thenThrow(new RuntimeException("db down"));
+
+        assertThrows(RuntimeException.class,
+                () -> analysisSessionService.markAsError(1L, AnalysisErrorCode.ANALYSIS_FAILED));
+
+        verify(storageService, never()).delete(anyString());
     }
 
     @Test

@@ -6,7 +6,13 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.Video;
@@ -32,6 +38,15 @@ public class AnalysisSessionService {
     public AnalysisSessionService(AnalysisSessionRepository analysisSessionRepository, StorageService storageService) {
         this.analysisSessionRepository = analysisSessionRepository;
         this.storageService = storageService;
+    }
+
+    // Transacción propia para anular las rutas tras el commit (en afterCommit la transacción original ya no escribe)
+    private TransactionTemplate requiresNew;
+
+    @Autowired
+    void setTransactionManager(PlatformTransactionManager transactionManager) {
+        this.requiresNew = new TransactionTemplate(transactionManager);
+        this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public AnalysisSession createSession(ExerciseType exerciseType, String ownerId) {
@@ -115,9 +130,9 @@ public class AnalysisSessionService {
         if (video != null && response.getProcessedVideoFilePath() != null && !response.getProcessedVideoFilePath().isBlank()) {
             video.setProcessedFilePath(response.getProcessedVideoFilePath());
         }
-        discardVideoFiles(session);
-
-        return analysisSessionRepository.save(session);
+        AnalysisSession saved = analysisSessionRepository.save(session);
+        discardVideoFilesOnceStored(session);
+        return saved;
     }
 
     @Transactional
@@ -126,8 +141,33 @@ public class AnalysisSessionService {
                 .orElseThrow(() -> new AnalysisSessionNotFoundException(id));
         session.setState(AnalysisSessionState.ERROR);
         session.setErrorCode(code);
-        discardVideoFiles(session);
         analysisSessionRepository.save(session);
+        discardVideoFilesOnceStored(session);
+    }
+
+    // Los ficheros se borran solo cuando el resultado ya está guardado: si el commit falla, no se pierde ningún vídeo.
+    // Dentro de una transacción se hace tras el commit, en una transacción nueva que anula las rutas borradas.
+    private void discardVideoFilesOnceStored(AnalysisSession session) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive() || requiresNew == null) {
+            discardVideoFiles(session);
+            return;
+        }
+        Long sessionId = session.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    requiresNew.executeWithoutResult(status -> analysisSessionRepository.findById(sessionId)
+                            .ifPresent(stored -> {
+                                discardVideoFiles(stored);
+                                analysisSessionRepository.save(stored);
+                            }));
+                } catch (RuntimeException e) {
+                    // El resultado ya está guardado; lo que quede en disco lo borra VideoRetentionJob
+                    log.warn("Could not discard the video files of session {}, left for retention", sessionId, e);
+                }
+            }
+        });
     }
 
     // Opción A de privacidad: al terminar el análisis (FINISHED o ERROR) no se guarda ningún vídeo.

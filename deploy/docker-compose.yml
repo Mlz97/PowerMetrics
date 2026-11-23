@@ -24,7 +24,8 @@ services:
     build: ../BEPerfectSquat
     restart: unless-stopped
     # Graceful shutdown: 30 s to drain HTTP requests + 30 s for running analyses (default is only 10 s)
-    stop_grace_period: 60s
+    # 30 s HTTP drain + 30 s waiting for running analyses, plus margin before Docker kills the API
+    stop_grace_period: 90s
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
@@ -39,6 +40,8 @@ services:
       PWR_ANALYSIS_CONCURRENCY: ${PWR_ANALYSIS_CONCURRENCY:-2}
       PWR_ANALYSIS_QUEUE_CAPACITY: ${PWR_ANALYSIS_QUEUE_CAPACITY:-10}
       PWR_RETENTION_DAYS: ${PWR_RETENTION_DAYS:-7}
+      # Must stay above the analysis service's PWR_MAX_ANALYSIS_SECONDS
+      PWR_ANALYSIS_READ_TIMEOUT_SECONDS: ${PWR_ANALYSIS_READ_TIMEOUT_SECONDS:-720}
     volumes:
       - videos:/data/videos
     depends_on:
@@ -53,6 +56,7 @@ services:
     restart: unless-stopped
     environment:
       PWR_MAX_VIDEO_SECONDS: ${PWR_MAX_VIDEO_SECONDS:-60}
+      PWR_MAX_ANALYSIS_SECONDS: ${PWR_MAX_ANALYSIS_SECONDS:-600}
     volumes:
       - videos:/data/videos
     deploy:

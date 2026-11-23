@@ -51,19 +51,20 @@ public class VideoService {
         // Storage local
         String localFilePath = storageService.store(file);
 
-        //Processing y guardar Video
-        session.setState(AnalysisSessionState.PROCESSING);
-        session.setWeightKg(parameters.weightKg());
-        session.setBodyWeightKg(parameters.bodyWeightKg());
-        session.setHeightCm(parameters.heightCm());
-        analysisSessionRepository.save(session);
-
+        // La fila del vídeo se guarda antes de pasar a PROCESSING: la recuperación al arrancar nunca ve una
+        // sesión PROCESSING sin vídeo (la tomaría por interrumpida aunque se esté subiendo ahora)
         Video newVideo = new Video();
         newVideo.setFilePath(localFilePath);
         newVideo.setSession(session);
         newVideo.setUploadedAt(LocalDateTime.now());
         session.setVideo(newVideo);
         Video savedVideo = videoRepository.save(newVideo);
+
+        session.setState(AnalysisSessionState.PROCESSING);
+        session.setWeightKg(parameters.weightKg());
+        session.setBodyWeightKg(parameters.bodyWeightKg());
+        session.setHeightCm(parameters.heightCm());
+        analysisSessionRepository.save(session);
 
         // Análisis en segundo plano: la sesión pasa a FINISHED o ERROR al terminar
         try {
