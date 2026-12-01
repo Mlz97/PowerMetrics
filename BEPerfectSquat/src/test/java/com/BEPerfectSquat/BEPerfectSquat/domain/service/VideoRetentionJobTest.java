@@ -48,7 +48,7 @@ class VideoRetentionJobTest {
     @Test
     void deletesFilesOlderThanRetentionAndKeepsTheRecord() {
         Video old = video("/videos/a.mov", "/videos/a_analyzed.mp4");
-        when(videoRepository.findByUploadedAtBeforeAndFilePathIsNotNull(LocalDateTime.of(2026, 10, 23, 3, 0)))
+        when(videoRepository.findExpiredWithFiles(LocalDateTime.of(2026, 10, 23, 3, 0)))
                 .thenReturn(List.of(old));
 
         int purged = job().purgeExpiredVideos();
@@ -64,7 +64,7 @@ class VideoRetentionJobTest {
     @Test
     void failingProcessedFileKeepsTheOriginalAndItsPaths() {
         Video old = video("/videos/e.mov", "/videos/e_analyzed.mp4");
-        when(videoRepository.findByUploadedAtBeforeAndFilePathIsNotNull(any())).thenReturn(List.of(old));
+        when(videoRepository.findExpiredWithFiles(any())).thenReturn(List.of(old));
         doThrow(new StorageException("No se pudo borrar el archivo: /videos/e_analyzed.mp4"))
                 .when(storageService).delete("/videos/e_analyzed.mp4");
 
@@ -79,7 +79,7 @@ class VideoRetentionJobTest {
     void eachPurgedVideoIsSavedRightAway() {
         Video first = video("/videos/f.mp4", null);
         Video second = video("/videos/g.mp4", null);
-        when(videoRepository.findByUploadedAtBeforeAndFilePathIsNotNull(any())).thenReturn(List.of(first, second));
+        when(videoRepository.findExpiredWithFiles(any())).thenReturn(List.of(first, second));
         when(videoRepository.save(second)).thenThrow(new RuntimeException("connection lost"));
 
         try {
@@ -94,7 +94,7 @@ class VideoRetentionJobTest {
     @Test
     void videoWithoutProcessedFileOnlyDeletesTheOriginal() {
         Video old = video("/videos/b.mp4", null);
-        when(videoRepository.findByUploadedAtBeforeAndFilePathIsNotNull(any())).thenReturn(List.of(old));
+        when(videoRepository.findExpiredWithFiles(any())).thenReturn(List.of(old));
 
         job().purgeExpiredVideos();
 
@@ -103,10 +103,37 @@ class VideoRetentionJobTest {
     }
 
     @Test
+    void annotatedFileLeftBehindIsPurgedEvenWhenTheOriginalIsAlreadyGone() {
+        // The analysis already deleted the original but could not delete the annotated video
+        Video leftover = video(null, "/videos/h_analyzed.mp4");
+        when(videoRepository.findExpiredWithFiles(any())).thenReturn(List.of(leftover));
+
+        int purged = job().purgeExpiredVideos();
+
+        assertEquals(1, purged);
+        verify(storageService).delete("/videos/h_analyzed.mp4");
+        verify(storageService, never()).delete(null);
+        assertNull(leftover.getFilePath());
+        assertNull(leftover.getProcessedFilePath());
+        verify(videoRepository).save(leftover);
+    }
+
+    @Test
+    void videoWithBothPathsAlreadyClearedIsLeftAlone() {
+        Video cleared = video(null, null);
+        when(videoRepository.findExpiredWithFiles(any())).thenReturn(List.of(cleared));
+
+        assertEquals(0, job().purgeExpiredVideos());
+
+        verify(storageService, never()).delete(any());
+        verify(videoRepository, never()).save(any());
+    }
+
+    @Test
     void oneFailingFileDoesNotStopThePurge() {
         Video broken = video("/videos/c.mp4", null);
         Video fine = video("/videos/d.mp4", null);
-        when(videoRepository.findByUploadedAtBeforeAndFilePathIsNotNull(any())).thenReturn(List.of(broken, fine));
+        when(videoRepository.findExpiredWithFiles(any())).thenReturn(List.of(broken, fine));
         doThrow(new StorageException("No se pudo borrar el archivo: /videos/c.mp4"))
                 .when(storageService).delete("/videos/c.mp4");
 

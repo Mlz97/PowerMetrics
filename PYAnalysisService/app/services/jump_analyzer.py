@@ -1,12 +1,16 @@
+import logging
 import math
 
 import cv2
 import mediapipe as mp
 
 from models import PythonAnalysisResponse, PythonJumpDetail
+from services.analysis_limits import Deadline, no_person_detected
 from services.jump_metrics import FrameSample, analyze_jumps, is_low_fps, resolve_fps
-from services.video_normalizer import make_browser_playable, normalized_video
-from services.video_paths import analyzed_output_path
+from services.video_normalizer import make_browser_playable, normalized_video, video_unreadable
+from services.video_paths import analyzed_output_path, remove_partial_output
+
+logger = logging.getLogger(__name__)
 
 MIN_LEG_VISIBILITY = 0.3
 MIN_FOOT_VISIBILITY = 0.5
@@ -63,13 +67,16 @@ class JumpAnalyzer:
 
     def analyze(self) -> PythonAnalysisResponse:
         # Se analiza una copia normalizada (H.264, FPS constante, ya rotada); el anotado sigue junto al original
+        deadline = Deadline.start()
         with normalized_video(self.video_path) as source:
-            return self._analyze(source)
+            return self._analyze(source, deadline)
 
-    def _analyze(self, source_path: str) -> PythonAnalysisResponse:
+    def _analyze(self, source_path: str, deadline: Deadline) -> PythonAnalysisResponse:
         cap = cv2.VideoCapture(source_path)
         if not cap.isOpened():
-            raise RuntimeError(f"OpenCV no pudo abrir el archivo de video: {self.video_path}")
+            cap.release()
+            logger.warning(f"OpenCV could not open video {self.video_path}")
+            raise video_unreadable()
 
         fps = resolve_fps(cap.get(cv2.CAP_PROP_FPS))
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -77,13 +84,24 @@ class JumpAnalyzer:
 
         out_path = analyzed_output_path(self.video_path)
         out = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*'mp4v'), fps, (width, height))
+        try:
+            return self._process(cap, out, out_path, fps, width, height, deadline)
+        except BaseException:
+            # Any failure (rejection, timeout or unexpected) leaves no partial annotated video behind
+            cap.release()
+            out.release()
+            remove_partial_output(out_path)
+            raise
 
+    def _process(self, cap, out, out_path, fps, width, height, deadline: Deadline) -> PythonAnalysisResponse:
         frames = []
+        detected_frames = 0
         with self.mp_pose.Pose(min_detection_confidence=0.5, min_tracking_confidence=0.5) as pose:
             while cap.isOpened():
                 ret, frame = cap.read()
                 if not ret:
                     break
+                deadline.check()
 
                 image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 image.flags.writeable = False
@@ -92,6 +110,7 @@ class JumpAnalyzer:
                 image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
 
                 if results.pose_landmarks:
+                    detected_frames += 1
                     sample = self._sample(results.pose_landmarks.landmark, width, height)
                     self.mp_drawing.draw_landmarks(image, results.pose_landmarks, self.mp_pose.POSE_CONNECTIONS)
                     if sample.knee_angle is not None:
@@ -105,6 +124,11 @@ class JumpAnalyzer:
 
         cap.release()
         out.release()
+        if not frames:
+            logger.warning(f"No frame could be read from video {self.video_path}")
+            raise video_unreadable()
+        if detected_frames == 0:
+            raise no_person_detected()
         make_browser_playable(out_path)
 
         metrics = analyze_jumps(frames, fps, self.body_weight_kg, self.height_cm)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { MIN_RECOMMENDED_FPS } from '../../domain/jumpMath';
 import type { BarTone, ResultSummary } from '../../domain/resultSummary';
 import { BarChart, Button } from '../atoms';
@@ -10,25 +10,20 @@ const TONE_COLORS: Record<BarTone, string> = {
   invalid: 'var(--pm-handle)',
 };
 
-/** Bottom sheet with the metrics of a finished analysis and its tracked video. */
+/** Bottom sheet with the metrics of a finished analysis; the video itself is deleted when the analysis ends. */
 export function ResultSheet({
   summary,
   lowFps,
   fps,
-  videoUrl,
   onDone,
   onOpenHistory,
 }: {
   summary: ResultSummary;
   lowFps: boolean;
   fps: number | null;
-  videoUrl: string;
   onDone: () => void;
   onOpenHistory: () => void;
 }) {
-  const [showVideo, setShowVideo] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onDone();
     window.addEventListener('keydown', onKey);
@@ -69,15 +64,6 @@ export function ResultSheet({
             </div>
           ))}
         </div>
-        {/* The tracked video is a bonus: if it fails to load the metrics stay */}
-        {!videoFailed &&
-          (showVideo ? (
-            <video className="tracked-video" src={videoUrl} controls autoPlay playsInline onError={() => setVideoFailed(true)} />
-          ) : (
-            <button type="button" className="link-btn" onClick={() => setShowVideo(true)}>
-              ▶&nbsp; Watch tracked video
-            </button>
-          ))}
         <div className="row" style={{ gap: 10 }}>
           <Button variant="outline" small onClick={onDone} style={{ flex: 1 }}>
             Done

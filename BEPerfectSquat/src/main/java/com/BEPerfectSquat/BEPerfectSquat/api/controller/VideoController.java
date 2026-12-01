@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.BEPerfectSquat.BEPerfectSquat.api.dto.response.VideoResponse;
+import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.Video;
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
 import com.BEPerfectSquat.BEPerfectSquat.domain.service.VideoService;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageService;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.web.ClientIdFilter;
@@ -40,7 +42,12 @@ public class VideoController {
     public ResponseEntity<Resource> downloadProcessedVideo(@PathVariable Long sessionId,
             @RequestAttribute(ClientIdFilter.ATTRIBUTE) String clientId) {
         Video video = videoService.getVideoBySessionId(sessionId, clientId);
-        
+        // Los vídeos se borran al terminar el análisis: una sesión acabada nunca sirve vídeo,
+        // aunque quede una ruta pendiente de que la retención borre el fichero
+        if (video == null || hasEnded(video.getSession())) {
+            return ResponseEntity.notFound().build();
+        }
+
         String processedPath = video.getProcessedFilePath();
         if (processedPath == null || processedPath.isBlank()) {
             return ResponseEntity.notFound().build();
@@ -53,6 +60,11 @@ public class VideoController {
                 // inline: la web lo reproduce en <video>; Spring atiende las peticiones Range del reproductor
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"processed_video.mp4\"")
                 .body(resource);
+    }
+
+    private static boolean hasEnded(AnalysisSession session) {
+        return session != null
+                && (session.getState() == AnalysisSessionState.FINISHED || session.getState() == AnalysisSessionState.ERROR);
     }
 
 }

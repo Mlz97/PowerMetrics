@@ -1,6 +1,7 @@
 package com.BEPerfectSquat.BEPerfectSquat.infrastructure.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +18,16 @@ class StorageServiceTest {
 
     private StorageService storageService() {
         return new StorageService(storageDir.toString());
+    }
+
+    @Test
+    void existsTellsWhetherTheFileIsOnDisk() throws Exception {
+        Path present = Files.writeString(storageDir.resolve("present.mp4"), "x");
+
+        assertTrue(storageService().exists(present.toString()));
+        assertFalse(storageService().exists(storageDir.resolve("missing.mp4").toString()));
+        assertFalse(storageService().exists(null));
+        assertFalse(storageService().exists(storageDir.toString()), "a directory is not a video file");
     }
 
     @Test

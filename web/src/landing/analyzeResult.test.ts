@@ -7,6 +7,7 @@ const squat = (over: Partial<AnalysisSession> = {}): AnalysisSession => ({
   exerciseType: 'SQUAT',
   state: 'FINISHED',
   createdAt: null,
+  errorCode: null,
   totalReps: 4,
   avgConcentricVelocity: 0.55,
   reps: [
@@ -23,6 +24,7 @@ const jump = (over: Partial<AnalysisSession> = {}): AnalysisSession => ({
   exerciseType: 'VERTICAL_JUMP',
   state: 'FINISHED',
   createdAt: null,
+  errorCode: null,
   totalJumps: 3,
   bestJumpHeightCm: 41.2,
   avgJumpHeightCm: 39.9,
@@ -49,10 +51,14 @@ describe('toLandingResult', () => {
   it('maps a squat session to per-rep velocities, skipping reps without velocity', () => {
     expect(toLandingResult(squat())).toEqual({
       exercise: 'squat',
-      videoUrl: '/api/video/download/7',
       values: [0.6, 0.62, 0.465],
       stats: { meanVelocity: 0.55, bestVelocity: 0.62, velocityLoss: 25, count: 4 },
     });
+  });
+
+  it('returns metrics only, never a video link', () => {
+    expect(toLandingResult(squat())).not.toHaveProperty('videoUrl');
+    expect(toLandingResult(jump())).not.toHaveProperty('videoUrl');
   });
 
   it('falls back to the rep values when the session has no totals', () => {
@@ -63,7 +69,6 @@ describe('toLandingResult', () => {
   it('maps a jump session to heights, with the flight time of the best jump in ms', () => {
     expect(toLandingResult(jump())).toEqual({
       exercise: 'jump',
-      videoUrl: '/api/video/download/9',
       values: [38.4, 41.2, 40.1],
       stats: { bestHeight: 41.2, meanHeight: 39.9, flightTime: 580, count: 3, bestIndex: 1 },
     });

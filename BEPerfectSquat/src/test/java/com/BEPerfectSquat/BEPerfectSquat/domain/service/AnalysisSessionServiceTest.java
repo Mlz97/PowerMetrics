@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,12 +24,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.AnalysisSession;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.JumpDetail;
 import com.BEPerfectSquat.BEPerfectSquat.domain.entity.Video;
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisErrorCode;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisSessionState;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.ExerciseType;
 import com.BEPerfectSquat.BEPerfectSquat.domain.exception.AnalysisSessionNotFoundException;
 import com.BEPerfectSquat.BEPerfectSquat.domain.repository.AnalysisSessionRepository;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.dto.PythonAnalysisResponse;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.dto.PythonJumpDetail;
+import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageException;
+import com.BEPerfectSquat.BEPerfectSquat.infrastructure.service.StorageService;
 
 @ExtendWith(MockitoExtension.class)
 class AnalysisSessionServiceTest {
@@ -33,6 +40,130 @@ class AnalysisSessionServiceTest {
 
     @Mock
     private AnalysisSessionRepository analysisSessionRepository;
+
+    @Mock
+    private StorageService storageService;
+
+    private AnalysisSession processingSessionWithVideo(String filePath) {
+        AnalysisSession session = new AnalysisSession();
+        session.setId(1L);
+        session.setState(AnalysisSessionState.PROCESSING);
+        Video video = new Video();
+        video.setFilePath(filePath);
+        video.setSession(session);
+        session.setVideo(video);
+        when(analysisSessionRepository.findById(1L)).thenReturn(Optional.of(session));
+        return session;
+    }
+
+    private static PythonAnalysisResponse squatResult(String processedPath) {
+        PythonAnalysisResponse response = new PythonAnalysisResponse();
+        response.setTotalReps(3);
+        response.setValidReps(2);
+        response.setProcessedVideoFilePath(processedPath);
+        return response;
+    }
+
+    @Test
+    void finishedAnalysisDeletesBothVideosAndClearsTheirPaths() {
+        AnalysisSession session = processingSessionWithVideo("/videos/a.mp4");
+        when(analysisSessionRepository.save(session)).thenReturn(session);
+
+        analysisSessionService.updateSessionWithResults(1L, squatResult("/videos/a_analyzed.mp4"));
+
+        assertEquals(AnalysisSessionState.FINISHED, session.getState());
+        assertEquals(3, session.getTotalReps());
+        verify(storageService).delete("/videos/a.mp4");
+        verify(storageService).delete("/videos/a_analyzed.mp4");
+        assertNull(session.getVideo().getFilePath());
+        assertNull(session.getVideo().getProcessedFilePath());
+        verify(analysisSessionRepository).save(session);
+    }
+
+    @Test
+    void filesAreKeptWhenSavingTheResultFails() {
+        // Videos are deleted only once the result is stored: a failed save must not lose them
+        processingSessionWithVideo("/videos/k.mp4");
+        when(analysisSessionRepository.save(any(AnalysisSession.class))).thenThrow(new RuntimeException("db down"));
+
+        assertThrows(RuntimeException.class,
+                () -> analysisSessionService.updateSessionWithResults(1L, squatResult("/videos/k_analyzed.mp4")));
+
+        verify(storageService, never()).delete(anyString());
+    }
+
+    @Test
+    void filesAreKeptWhenSavingTheErrorFails() {
+        processingSessionWithVideo("/videos/m.mp4");
+        when(analysisSessionRepository.save(any(AnalysisSession.class))).thenThrow(new RuntimeException("db down"));
+
+        assertThrows(RuntimeException.class,
+                () -> analysisSessionService.markAsError(1L, AnalysisErrorCode.ANALYSIS_FAILED));
+
+        verify(storageService, never()).delete(anyString());
+    }
+
+    @Test
+    void undeletableAnnotatedVideoDoesNotChangeTheResultAndKeepsItsPathForRetention() {
+        AnalysisSession session = processingSessionWithVideo("/videos/b.mp4");
+        when(analysisSessionRepository.save(session)).thenReturn(session);
+        doThrow(new StorageException("No se pudo borrar el archivo: /videos/b_analyzed.mp4"))
+                .when(storageService).delete("/videos/b_analyzed.mp4");
+
+        AnalysisSession saved = analysisSessionService.updateSessionWithResults(1L, squatResult("/videos/b_analyzed.mp4"));
+
+        assertEquals(AnalysisSessionState.FINISHED, saved.getState());
+        assertEquals(2, saved.getValidReps());
+        assertNull(saved.getErrorCode());
+        verify(storageService).delete("/videos/b.mp4");
+        assertNull(saved.getVideo().getFilePath());
+        assertEquals("/videos/b_analyzed.mp4", saved.getVideo().getProcessedFilePath());
+    }
+
+    @Test
+    void undeletableOriginalDoesNotChangeTheResult() {
+        AnalysisSession session = processingSessionWithVideo("/videos/c.mp4");
+        when(analysisSessionRepository.save(session)).thenReturn(session);
+        doThrow(new RuntimeException("disk gone")).when(storageService).delete("/videos/c.mp4");
+
+        analysisSessionService.updateSessionWithResults(1L, squatResult(null));
+
+        assertEquals(AnalysisSessionState.FINISHED, session.getState());
+        assertEquals("/videos/c.mp4", session.getVideo().getFilePath());
+        assertNull(session.getVideo().getProcessedFilePath());
+        verify(analysisSessionRepository).save(session);
+    }
+
+    @Test
+    void failedAnalysisDeletesTheUpload() {
+        AnalysisSession session = processingSessionWithVideo("/videos/d.mp4");
+
+        analysisSessionService.markAsError(1L, AnalysisErrorCode.VIDEO_UNREADABLE);
+
+        assertEquals(AnalysisSessionState.ERROR, session.getState());
+        assertEquals(AnalysisErrorCode.VIDEO_UNREADABLE, session.getErrorCode());
+        verify(storageService).delete("/videos/d.mp4");
+        assertNull(session.getVideo().getFilePath());
+        verify(analysisSessionRepository).save(session);
+    }
+
+    @Test
+    void undeletableUploadDoesNotChangeTheFailure() {
+        AnalysisSession session = processingSessionWithVideo("/videos/e.mp4");
+        session.getVideo().setProcessedFilePath("/videos/e_analyzed.mp4");
+        // lenient: the annotated file is deleted first, with a different argument
+        lenient().doThrow(new StorageException("No se pudo borrar el archivo: /videos/e.mp4"))
+                .when(storageService).delete("/videos/e.mp4");
+
+        analysisSessionService.markAsError(1L, AnalysisErrorCode.ANALYSIS_FAILED);
+
+        assertEquals(AnalysisSessionState.ERROR, session.getState());
+        assertEquals(AnalysisErrorCode.ANALYSIS_FAILED, session.getErrorCode());
+        assertEquals("/videos/e.mp4", session.getVideo().getFilePath());
+        verify(storageService).delete("/videos/e_analyzed.mp4");
+        assertNull(session.getVideo().getProcessedFilePath());
+        verify(analysisSessionRepository).save(session);
+    }
 
     @InjectMocks
     private AnalysisSessionService analysisSessionService;
@@ -132,7 +263,9 @@ class AnalysisSessionServiceTest {
         assertEquals(30.66, session.getBestJumpHeightCm());
         assertEquals(3429.8, session.getPeakPowerW());
         assertNull(session.getTotalReps());
-        assertEquals("uploads/video_analyzed.mp4", video.getProcessedFilePath());
+        // The annotated video is deleted as soon as the analysis ends
+        verify(storageService).delete("uploads/video_analyzed.mp4");
+        assertNull(video.getProcessedFilePath());
 
         assertEquals(1, session.getJumpDetails().size());
         JumpDetail detail = session.getJumpDetails().get(0);
@@ -148,9 +281,23 @@ class AnalysisSessionServiceTest {
         session.setState(AnalysisSessionState.PROCESSING);
         when(analysisSessionRepository.findById(1L)).thenReturn(Optional.of(session));
 
-        analysisSessionService.markAsError(1L);
+        analysisSessionService.markAsError(1L, AnalysisErrorCode.ANALYSIS_FAILED);
 
         assertEquals(AnalysisSessionState.ERROR, session.getState());
+        verify(analysisSessionRepository).save(session);
+    }
+
+    @Test
+    void markAsErrorStoresTheReason() {
+        AnalysisSession session = new AnalysisSession();
+        session.setId(1L);
+        session.setState(AnalysisSessionState.PROCESSING);
+        when(analysisSessionRepository.findById(1L)).thenReturn(Optional.of(session));
+
+        analysisSessionService.markAsError(1L, AnalysisErrorCode.NO_PERSON_DETECTED);
+
+        assertEquals(AnalysisSessionState.ERROR, session.getState());
+        assertEquals(AnalysisErrorCode.NO_PERSON_DETECTED, session.getErrorCode());
         verify(analysisSessionRepository).save(session);
     }
 
@@ -158,6 +305,6 @@ class AnalysisSessionServiceTest {
     void markAsErrorFailsForUnknownSession() {
         when(analysisSessionRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThrows(AnalysisSessionNotFoundException.class, () -> analysisSessionService.markAsError(99L));
+        assertThrows(AnalysisSessionNotFoundException.class, () -> analysisSessionService.markAsError(99L, AnalysisErrorCode.ANALYSIS_FAILED));
     }
 }

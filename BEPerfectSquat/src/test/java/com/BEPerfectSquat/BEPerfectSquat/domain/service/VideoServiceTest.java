@@ -55,6 +55,30 @@ public class VideoServiceTest {
     private VideoService videoService;
 
     @Test
+    void videoRowIsSavedBeforeTheSessionBecomesProcessing() {
+        // Startup recovery must never see a PROCESSING session without its video row (it would mark a live upload ERROR)
+        MockMultipartFile file = new MockMultipartFile("file", "video.mp4", "video/mp4", "content".getBytes());
+        AnalysisSession session = new AnalysisSession();
+        session.setId(4L);
+        session.setOwnerId(OWNER);
+        when(analysisSessionRepository.findById(4L)).thenReturn(Optional.of(session));
+        when(storageService.store(file)).thenReturn("uploads/v.mp4");
+        java.util.List<AnalysisSessionState> stateWhenVideoSaved = new java.util.ArrayList<>();
+        when(videoRepository.save(any(Video.class))).thenAnswer(invocation -> {
+            stateWhenVideoSaved.add(session.getState());
+            return invocation.getArgument(0);
+        });
+
+        videoService.saveVideo(4L, OWNER, file, new AnalysisParameters(100.0, null, null));
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(videoRepository, analysisSessionRepository);
+        order.verify(videoRepository).save(any(Video.class));
+        order.verify(analysisSessionRepository).save(session);
+        assertEquals(java.util.List.of(AnalysisSessionState.WAITING), stateWhenVideoSaved);
+        assertEquals(AnalysisSessionState.PROCESSING, session.getState());
+    }
+
+    @Test
     void saveVideoOk() {
         // GIVEN
         Long sessionId = 1L;

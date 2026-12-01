@@ -147,3 +147,10 @@ describe('uploadVideo', () => {
     await expect(pending).resolves.toMatchObject({ id: 1, state: 'PROCESSING' });
   });
 });
+
+describe('analyzed video', () => {
+  it('has no download link: the server deletes the video when the analysis ends', async () => {
+    const client = await import('./client');
+    expect(Object.keys(client)).not.toContain('processedVideoUrl');
+  });
+});

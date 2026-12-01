@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../api/errors';
+import { analysisErrorMessage, ApiError } from '../api/errors';
 import type { AnalysisSession } from '../domain/types';
 import {
   ANALYSIS_FAILED,
+  ANALYSIS_TIMEOUT_MS,
+  ANALYSIS_TOO_LONG,
+  failureCodeOf,
   MAX_POLL_FAILURES,
   POLL_INTERVAL_MS,
   runAnalysis,
@@ -11,7 +14,9 @@ import {
   type AnalysisEvent,
 } from './analysisRun';
 
-const session = (state: AnalysisSession['state']) => ({ id: 1, state }) as AnalysisSession;
+const session = (state: AnalysisSession['state'], errorCode: string | null = null) =>
+  ({ id: 1, state, errorCode }) as AnalysisSession;
+const tooMany = (retryAfterSeconds: number | null) => new ApiError('slow down', 429, 'TOO_MANY_REQUESTS', retryAfterSeconds);
 const file = () => new File(['x'], 'set.mp4', { type: 'video/mp4' });
 
 function fakeApi(polls: Array<AnalysisSession | Error>): AnalysisApi & { getSession: ReturnType<typeof vi.fn> } {
@@ -98,6 +103,96 @@ describe('runAnalysis', () => {
   it('still reports a failed analysis', async () => {
     const error = await run(fakeApi([session('ERROR')]), new AbortController().signal).catch((e: unknown) => e);
     expect((error as Error).message).toBe(ANALYSIS_FAILED);
+  });
+});
+
+describe('runAnalysis failure reasons', () => {
+  const CODES = [
+    'VIDEO_TOO_LONG',
+    'NO_VIDEO_TRACK',
+    'VIDEO_UNREADABLE',
+    'NO_PERSON_DETECTED',
+    'ANALYSIS_TIMEOUT',
+    'ANALYSIS_INTERRUPTED',
+    'ANALYSIS_FAILED',
+  ];
+
+  it.each(CODES)('an ERROR session with %s fails with that code and its message', async (code) => {
+    const error = await run(fakeApi([session('ERROR', code)]), new AbortController().signal).catch((e: unknown) => e);
+    expect(failureCodeOf(error)).toBe(code);
+    expect((error as Error).message).toBe(analysisErrorMessage(code));
+  });
+
+  it('an ERROR session with an unknown or missing code shows the generic message', async () => {
+    const unknown = await run(fakeApi([session('ERROR', 'SOMETHING_NEW')]), new AbortController().signal).catch((e: unknown) => e);
+    expect((unknown as Error).message).toBe(ANALYSIS_FAILED);
+    const missing = await run(fakeApi([session('ERROR', null)]), new AbortController().signal).catch((e: unknown) => e);
+    expect((missing as Error).message).toBe(ANALYSIS_FAILED);
+    expect(failureCodeOf(missing)).toBeNull();
+  });
+
+  it('errors that are not analysis failures have no failure code', () => {
+    expect(failureCodeOf(new ApiError('gone', 404))).toBeNull();
+    expect(failureCodeOf(new Error('x'))).toBeNull();
+  });
+});
+
+describe('runAnalysis polling limits', () => {
+  it('waits 30 minutes overall, queue included', () => {
+    expect(ANALYSIS_TIMEOUT_MS).toBe(30 * 60 * 1000);
+  });
+
+  it('after a 429 waits for Retry-After before polling again', async () => {
+    const api = fakeApi([tooMany(10), session('FINISHED')]);
+    const pending = run(api, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(api.getSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(pending).resolves.toMatchObject({ state: 'FINISHED' });
+    expect(api.getSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('after a 429 without Retry-After, or a shorter one, waits the poll interval', async () => {
+    const api = fakeApi([tooMany(null), tooMany(0), session('FINISHED')]);
+    const pending = run(api, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 1);
+    expect(api.getSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(api.getSession).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await expect(pending).resolves.toMatchObject({ state: 'FINISHED' });
+  });
+
+  it('429s do not count as failed polls', async () => {
+    const throttled = Array.from({ length: MAX_POLL_FAILURES * 2 }, () => tooMany(5));
+    const api = fakeApi([new ApiError('down', 503), ...throttled, new ApiError('down', 503), session('FINISHED')]);
+    const pending = run(api, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(5_000 * throttled.length + POLL_INTERVAL_MS * 2);
+    await expect(pending).resolves.toMatchObject({ state: 'FINISHED' });
+  });
+
+  it('a Retry-After past the deadline still ends the run at the deadline', async () => {
+    const api = fakeApi([]);
+    api.getSession.mockImplementation(async () => {
+      throw tooMany(3600);
+    });
+    let settled: unknown = 'pending';
+    void run(api, new AbortController().signal).then(
+      (v) => (settled = v),
+      (e: unknown) => (settled = e),
+    );
+    await vi.advanceTimersByTimeAsync(ANALYSIS_TIMEOUT_MS - 1);
+    expect(settled).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect((settled as Error).message).toBe(ANALYSIS_TOO_LONG);
+    expect(failureCodeOf(settled)).toBe('ANALYSIS_TIMEOUT');
+  });
+
+  it('a session that never finishes ends at the deadline', async () => {
+    const api = fakeApi([]);
+    const pending = run(api, new AbortController().signal).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(ANALYSIS_TIMEOUT_MS);
+    expect(((await pending) as Error).message).toBe(ANALYSIS_TOO_LONG);
   });
 });
 

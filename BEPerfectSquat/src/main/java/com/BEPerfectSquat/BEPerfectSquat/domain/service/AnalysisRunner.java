@@ -5,7 +5,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import com.BEPerfectSquat.BEPerfectSquat.domain.enums.AnalysisErrorCode;
 import com.BEPerfectSquat.BEPerfectSquat.domain.enums.ExerciseType;
+import com.BEPerfectSquat.BEPerfectSquat.domain.exception.AnalysisFailedException;
 import com.BEPerfectSquat.BEPerfectSquat.domain.model.AnalysisParameters;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.AnalysisClient;
 import com.BEPerfectSquat.BEPerfectSquat.infrastructure.client.dto.PythonAnalysisResponse;
@@ -30,9 +32,12 @@ public class AnalysisRunner {
         try {
             PythonAnalysisResponse response = analysisClient.analyzeVideo(sessionId, videoFilePath, exerciseType, parameters);
             analysisSessionService.updateSessionWithResults(sessionId, response);
+        } catch (AnalysisFailedException e) {
+            log.warn("Analysis failed for session {}: {}", sessionId, e.getCode(), e);
+            analysisSessionService.markAsError(sessionId, e.getCode());
         } catch (Exception e) {
             log.error("Analysis failed for session {}", sessionId, e);
-            analysisSessionService.markAsError(sessionId);
+            analysisSessionService.markAsError(sessionId, AnalysisErrorCode.ANALYSIS_FAILED);
         }
     }
 }

@@ -65,9 +65,6 @@ export const listSessions = () => request<AnalysisSession[]>('/session');
 export const getSession = (id: number, signal?: AbortSignal) =>
   request<AnalysisSession>(`/session/${id}`, { signal });
 
-/** URL of the tracked video, served inline so a <video> element can stream it. */
-export const processedVideoUrl = (sessionId: number) => `${API_BASE}/video/download/${sessionId}`;
-
 export interface UploadParams {
   weightKg?: number | null;
   bodyWeightKg?: number | null;

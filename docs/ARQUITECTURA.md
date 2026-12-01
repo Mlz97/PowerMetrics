@@ -20,12 +20,10 @@ sequenceDiagram
     BE->>PY: POST /analyze (en segundo plano, @Async)
     PY->>PY: ffmpeg normaliza (H.264, FPS constante, rotado)
     PY-->>BE: métricas + ruta del vídeo anotado (H.264)
-    BE->>BE: sesión FINISHED (o ERROR)
-    loop cada 2 s, máx. 10 min
+    BE->>BE: sesión FINISHED (o ERROR con errorCode) y borra original y anotado
+    loop cada 2 s (un 429 espera su Retry-After), máx. 30 min
         App->>BE: GET /session/{id}
     end
-    App->>BE: GET /video/download/{id}
-    BE-->>App: vídeo anotado (mp4, inline con Range)
 ```
 
 ## Componentes
@@ -61,7 +59,7 @@ Sin login: el filtro `ClientIdFilter` da a cada navegador una cookie anónima `p
 | GET | `/session/{id}` | 200 `AnalysisSessionResponse` | Consulta estado y métricas, con `reps[]` (sentadilla) o `jumps[]` (salto); la app hace polling aquí |
 | POST | `/session/{id}/video` | 202 `AnalysisSessionResponse` / 400 / 409 / 413 / 429 / 500 / 503 | Única subida: guarda el vídeo y lanza el análisis. Solo `.mp4 .mov .m4v .webm` (400); más de 200 MB → 413 `FILE_TOO_LARGE`; cola de análisis llena → 503 `ANALYSIS_BUSY` con `Retry-After: 60` y la sesión vuelve a `WAITING`. Parámetros opcionales: `weightKg` (barra, sentadilla, admite decimales), `bodyWeightKg` y `heightCm` (salto) |
 | GET | `/video?sessionId=` | 200 `VideoResponse` | Datos del vídeo de una sesión |
-| GET | `/video/download/{sessionId}` | 200/206 mp4 / 404 | Vídeo anotado con `Content-Disposition: inline` para `<video>`; admite `Range` |
+| GET | `/video/download/{sessionId}` | 200/206 mp4 / 404 | Vídeo anotado mientras exista; 404 en cuanto la sesión termina (los vídeos se borran). La web ya no lo usa |
 | — | `/h2-console` | — | Consola de la base de datos (solo desarrollo; desactivada en `prod`) |
 
 ### Límites de uso
@@ -105,7 +103,9 @@ stateDiagram-v2
 | `RepDetail` | `repNumber`, `valid`, `minHipAngle`, `minKneeAngle`, `concentricVelocity` | pertenece a una sesión |
 | `JumpDetail` | `jumpNumber`, `flightTime`, `heightFlightCm`, `takeoffVelocity`, `minKneeAngle`, `countermovementDepthCm`, `heightDisplacementCm`, `peakPowerW` | pertenece a una sesión; se devuelve en `jumps[]` |
 
-Los vídeos se guardan en `pwr.storage.dir` (`uploads/` en local, `/data/videos` en Docker) con nombre UUID; el anotado lleva el sufijo `_analyzed.mp4`. `uploads/` está en `.gitignore`. `VideoRetentionJob` borra cada día a las 3:00 los ficheros con más de `pwr.retention.days` (7) días y deja las métricas.
+Los vídeos se guardan en `pwr.storage.dir` (`uploads/` en local, `/data/videos` en Docker) con nombre UUID; el anotado lleva el sufijo `_analyzed.mp4`. `uploads/` está en `.gitignore`. En cuanto la sesión termina (FINISHED o ERROR) el backend borra el original y el anotado y deja las métricas; si un borrado falla, la ruta se conserva y `VideoRetentionJob` (cada día a las 3:00, ficheros con más de `pwr.retention.days` días) lo reintenta.
+
+**Fallos y reinicios.** Cada sesión en `ERROR` lleva `errorCode`: los rechazos de Python (`VIDEO_TOO_LONG`, `NO_VIDEO_TRACK`, `VIDEO_UNREADABLE`, `NO_PERSON_DETECTED`, `ANALYSIS_TIMEOUT`), `ANALYSIS_INTERRUPTED` o `ANALYSIS_FAILED`; la web muestra un mensaje por código. Python corta el bucle de fotogramas a los `PWR_MAX_ANALYSIS_SECONDS` (600) y el backend espera la respuesta como mucho `pwr.analysis.read-timeout-seconds` (720). Al apagarse, el backend espera hasta 30 s a los análisis en curso; al arrancar, `InterruptedAnalysisRecovery` reencola las sesiones que quedaron en `PROCESSING` si su vídeo sigue en disco y si no las marca `ERROR ANALYSIS_INTERRUPTED`.
 
 ## Servicio de análisis (`PYAnalysisService`)
 

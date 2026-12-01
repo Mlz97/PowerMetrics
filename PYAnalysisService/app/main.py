@@ -5,14 +5,22 @@ from models import PythonAnalysisRequest, PythonAnalysisResponse, PythonRepDetai
 from services.squat_analyzer import SquatAnalyzer
 from services.jump_analyzer import JumpAnalyzer
 from services.video_normalizer import VideoRejected
+from services.inflight import InFlight
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="PwrMetrics Analysis Service")
 
+# A request for a session already being analysed (the API requeues it after a restart) shares that run
+in_flight = InFlight()
+
 @app.post("/analyze", response_model=PythonAnalysisResponse)
 def analyze_video(request: PythonAnalysisRequest):
+    return in_flight.run(request.sessionId, lambda: _analyze(request))
+
+
+def _analyze(request: PythonAnalysisRequest):
     logger.info(f"Received {request.exerciseType} request for session: {request.sessionId}, video: {request.videoFilePath}, weight: {request.weightKg}")
     
     try:
@@ -36,8 +44,8 @@ def analyze_video(request: PythonAnalysisRequest):
             logger.info(f"Returning analysis: {response.validReps}/{response.totalReps} valid reps for session {request.sessionId}")
         return response
     except VideoRejected as e:
-        logger.warning(f"Video rejected for session {request.sessionId}: {e}")
-        raise HTTPException(status_code=422, detail=str(e))
+        logger.warning(f"Video rejected for session {request.sessionId}: {e.code} {e.message}")
+        raise HTTPException(status_code=422, detail={"code": e.code, "message": e.message})
     except Exception as e:
         logger.exception(f"Error analyzing video {request.videoFilePath} for session {request.sessionId}: {e}")
         # El detalle (stderr de ffmpeg, rutas internas) queda en el log, no en la respuesta

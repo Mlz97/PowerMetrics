@@ -3,6 +3,7 @@ package com.BEPerfectSquat.BEPerfectSquat.infrastructure.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -78,6 +79,17 @@ public class StorageService {
             Files.deleteIfExists(Paths.get(filePath));
         } catch (IOException e) {
             throw new StorageException("No se pudo borrar el archivo: " + filePath, e);
+        }
+    }
+
+    public boolean exists(String filePath) {
+        if (filePath == null) {
+            return false;
+        }
+        try {
+            return Files.isRegularFile(Paths.get(filePath));
+        } catch (InvalidPathException e) {
+            return false;
         }
     }
 

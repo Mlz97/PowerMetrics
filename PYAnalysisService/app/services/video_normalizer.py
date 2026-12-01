@@ -24,8 +24,27 @@ MAX_LONG_SIDE = 1920
 MAX_FPS = 240.0
 
 
+# Codigos estables del cuerpo 422 de POST /analyze: el backend y la web dependen de ellos
+VIDEO_TOO_LONG = "VIDEO_TOO_LONG"
+NO_VIDEO_TRACK = "NO_VIDEO_TRACK"
+VIDEO_UNREADABLE = "VIDEO_UNREADABLE"
+NO_PERSON_DETECTED = "NO_PERSON_DETECTED"
+ANALYSIS_TIMEOUT = "ANALYSIS_TIMEOUT"
+
+UNREADABLE_MESSAGE = "No se pudo leer el vídeo"
+
+
 class VideoRejected(ValueError):
-    """El video no se puede analizar: el mensaje se muestra al usuario."""
+    """El video no se puede analizar: el codigo es estable y el mensaje se muestra al usuario."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def video_unreadable() -> VideoRejected:
+    return VideoRejected(VIDEO_UNREADABLE, UNREADABLE_MESSAGE)
 
 
 @dataclass(frozen=True)
@@ -63,9 +82,9 @@ def parse_probe(data: dict) -> ProbeResult:
 
 def check_probe(probe: ProbeResult, max_seconds: float) -> None:
     if not probe.has_video:
-        raise VideoRejected("El archivo no contiene vídeo")
+        raise VideoRejected(NO_VIDEO_TRACK, "El archivo no contiene vídeo")
     if probe.duration is not None and probe.duration > max_seconds:
-        raise VideoRejected(f"El vídeo dura {probe.duration:.0f} s; el máximo es {max_seconds:.0f} s")
+        raise VideoRejected(VIDEO_TOO_LONG, f"El vídeo dura {probe.duration:.0f} s; el máximo es {max_seconds:.0f} s")
 
 
 def _unique_suffix() -> str:
@@ -145,11 +164,20 @@ def normalized_video(video_path: str, max_seconds: float = MAX_VIDEO_SECONDS) ->
         yield video_path
         return
 
-    info = probe(video_path)
+    try:
+        info = probe(video_path)
+    except (RuntimeError, json.JSONDecodeError) as e:
+        # El detalle (stderr, rutas) va al log; el usuario recibe el codigo y un texto generico
+        logger.warning("ffprobe could not read %s: %s", video_path, e)
+        raise video_unreadable() from e
     check_probe(info, max_seconds)
     output = normalized_path(video_path)
     try:
-        _run(normalize_command(video_path, output, info.fps, max_seconds))
+        try:
+            _run(normalize_command(video_path, output, info.fps, max_seconds))
+        except RuntimeError as e:
+            logger.warning("ffmpeg could not convert %s: %s", video_path, e)
+            raise video_unreadable() from e
         yield output
     finally:
         if os.path.exists(output):

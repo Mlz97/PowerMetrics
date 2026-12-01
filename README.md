@@ -22,4 +22,4 @@ Análisis de sentadilla y salto vertical a partir de un vídeo, con visión arti
 
 - Una sesión es un vídeo con una serie.
 - Una repetición de sentadilla es válida si la cadera baja de la paralela de la rodilla (reglamento de powerlifting). Las inválidas se analizan, pero no suman al conteo.
-- Sin cuentas de usuario: cada navegador ve solo sus sesiones (cookie anónima) y los vídeos se borran a los 7 días.
+- Sin cuentas de usuario: cada navegador ve solo sus sesiones (cookie anónima) y los vídeos se borran en cuanto termina el análisis.

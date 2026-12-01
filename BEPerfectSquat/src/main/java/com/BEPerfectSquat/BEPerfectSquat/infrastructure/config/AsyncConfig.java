@@ -13,12 +13,17 @@ public class AsyncConfig {
     @Bean(name = ANALYSIS_EXECUTOR)
     public ThreadPoolTaskExecutor analysisExecutor(
             @Value("${pwr.analysis.concurrency:2}") int concurrency,
-            @Value("${pwr.analysis.queue-capacity:10}") int queueCapacity) {
+            @Value("${pwr.analysis.queue-capacity:10}") int queueCapacity,
+            @Value("${pwr.analysis.shutdown-wait-seconds:30}") int shutdownWaitSeconds) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(concurrency);
         executor.setMaxPoolSize(concurrency);
         executor.setQueueCapacity(queueCapacity);
         executor.setThreadNamePrefix("analysis-");
+        // Al apagar (despliegue) se deja terminar lo que esté en curso unos segundos; lo que no acabe se
+        // recupera al arrancar (InterruptedAnalysisRecovery)
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(shutdownWaitSeconds);
         executor.initialize();
         return executor;
     }

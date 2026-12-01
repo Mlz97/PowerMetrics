@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { processedVideoUrl } from '../api/client';
 import { Segmented, Stepper } from '../components/atoms';
 import { ErrorCard, ProcessingCard, TipList, UploadDropZone } from '../components/molecules';
 import { ResultSheet } from '../components/organisms/ResultSheet';
@@ -99,7 +98,6 @@ export function AnalyzeView({
           summary={summarize(result, profile.unit)}
           lowFps={result.lowFpsWarning === true}
           fps={result.videoFps ?? null}
-          videoUrl={processedVideoUrl(result.id)}
           onDone={onDone}
           onOpenHistory={onOpenHistory}
         />
