@@ -41,6 +41,7 @@ Seguimiento: `odd/tasks/pwrmetrics-web-launch.md`.
 - [ ] **Revisar la landing en un navegador** contra la original (`powermetrics-web/`): se portó de Tailwind a CSS a mano y solo se ha comprobado que compila.
 - [ ] **Google Fonts**: la web carga Archivo y JetBrains Mono desde Google, que recibe la IP de cada visitante (dato personal en la UE). Alojar las fuentes en el propio servidor antes de publicar.
 - [x] **Datos de ejemplo**: el ranking inventado se sustituye por un aviso de "se actualizará cuando haya suficientes datos"; se quitan "< 30 s por vídeo" y "en segundos" (un vídeo real tarda minutos) y las menciones a publicar en el ranking. Las gráficas del hero y de Métricas siguen siendo una serie de ejemplo que ilustra el resultado.
+- [ ] **Foto del hero** (`web/public/images/hero-squat.*`, generada con IA y señalada así en la web): ya sin logos comerciales, pero la camiseta dice "TEAM SPAIN" con la bandera, lo que puede sugerir la selección española; mejor una versión sin ello antes del lanzamiento público. Es de 496×332: en pantallas retina se ve algo blanda; con una de ~1000 px de ancho bastaría.
 - [ ] **Enlaces del pie**: privacidad, términos y contacto apuntan a `#faq` y el de GitHub a `https://github.com`.
 - [ ] **Marca**: la landing dice "POWERMETRICS" y la app "PwrMetrics". Unificar.
 - [ ] **`/analizar` sin probar con un vídeo real**: compila y la lógica tiene tests, pero no se ha subido ningún vídeo desde esa pantalla.

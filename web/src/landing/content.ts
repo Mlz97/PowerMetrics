@@ -23,6 +23,8 @@ export const CONTENT = {
       mockChip: 'REP 1 · VEL. MEDIA',
       mockStatus: 'ANALIZADO',
       mockTitle: 'Sentadilla · 5 reps',
+      mockImageAlt: 'Levantador en el fondo de una sentadilla con barra cargada, en una competición',
+      mockAiNote: 'Imagen generada con IA',
       stats: [
         { k: 'Vel. media', v: '0.55' },
         { k: 'Potencia', v: '1 610 W' },
@@ -195,6 +197,8 @@ export const CONTENT = {
       mockChip: 'REP 1 · MEAN VEL.',
       mockStatus: 'ANALYZED',
       mockTitle: 'Squat · 5 reps',
+      mockImageAlt: 'Lifter at the bottom of a loaded barbell squat at a competition',
+      mockAiNote: 'AI-generated image',
       stats: [
         { k: 'Mean vel.', v: '0.55' },
         { k: 'Peak power', v: '1 610 W' },

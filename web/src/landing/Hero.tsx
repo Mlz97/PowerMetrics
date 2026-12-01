@@ -28,8 +28,19 @@ export function Hero({ t }: { t: Copy }) {
 
         {/* Result mock */}
         <div className="lp-mock">
-          <div className="lp-mock__video lp-stripes">
-            <span className="lp-mock__file">VID_SQUAT_140KG.MP4</span>
+          <div className="lp-mock__video">
+            <picture>
+              <source srcSet="/images/hero-squat.webp" type="image/webp" />
+              <img
+                src="/images/hero-squat.png"
+                alt={h.mockImageAlt}
+                width={496}
+                height={332}
+                decoding="async"
+                className="lp-mock__img"
+              />
+            </picture>
+            <span className="lp-mock__ai">{h.mockAiNote}</span>
             <div className="lp-mock__chip">
               <span className="lp-mock__chip-label">{h.mockChip}</span>
               <span className="lp-mock__chip-value">0.62 m/s</span>
