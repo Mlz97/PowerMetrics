@@ -1,4 +1,4 @@
-"""Normaliza los videos con ffmpeg antes del analisis y deja el anotado reproducible en el navegador.
+"""Normaliza los videos con ffmpeg antes del analisis.
 
 Los .mov/HEVC de iPhone, la rotacion por metadatos y la tasa de frames variable rompen a OpenCV:
 se convierten a H.264 a FPS constante (sin bajar los FPS, el salto los necesita) y ya rotados.
@@ -11,7 +11,7 @@ import subprocess
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Optional, Protocol
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,14 @@ class VideoRejected(ValueError):
 
 def video_unreadable() -> VideoRejected:
     return VideoRejected(VIDEO_UNREADABLE, UNREADABLE_MESSAGE)
+
+
+class AnalysisBudget(Protocol):
+    """Limite total del analisis (analysis_limits.Deadline): tambien acota ffprobe y ffmpeg."""
+
+    def remaining(self) -> float: ...
+
+    def rejection(self) -> VideoRejected: ...
 
 
 @dataclass(frozen=True)
@@ -97,12 +105,6 @@ def normalized_path(video_path: str) -> str:
     return f"{base}_{_unique_suffix()}_normalized.mp4"
 
 
-def raw_path(video_path: str) -> str:
-    """Ruta temporal unica para el anotado sin recodificar."""
-    base, _ = os.path.splitext(video_path)
-    return f"{base}.{_unique_suffix()}.raw.mp4"
-
-
 def _scale_filter() -> str:
     # Factor unico que respeta los dos topes sin ampliar nunca: un vertical de movil (1080x1920 ya rotado)
     # conserva su resolucion, un 4K baja a 1080p y un vertical enorme queda limitado por su lado largo.
@@ -128,35 +130,48 @@ def normalize_command(src: str, dst: str, fps: Optional[float], max_seconds: flo
     return command
 
 
-def playable_command(src: str, dst: str) -> List[str]:
-    return ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", src,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart", "-an", dst]
-
-
 def ffmpeg_available() -> bool:
     return shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
 
 
-def _run(command: List[str]) -> subprocess.CompletedProcess:
+def _run(command: List[str], budget: Optional[AnalysisBudget] = None) -> subprocess.CompletedProcess:
+    """Ejecuta ffprobe/ffmpeg con timeout = min(FFMPEG_TIMEOUT_SECONDS, lo que queda del analisis).
+
+    Agotar el limite del analisis rechaza con ANALYSIS_TIMEOUT; cualquier otro fallo (incluido el
+    timeout propio de ffmpeg) es RuntimeError y el llamador lo convierte en VIDEO_UNREADABLE.
+    """
+    timeout = FFMPEG_TIMEOUT_SECONDS
+    budget_limited = False
+    if budget is not None:
+        remaining = budget.remaining()
+        if remaining <= 0:
+            raise budget.rejection()
+        budget_limited = remaining <= FFMPEG_TIMEOUT_SECONDS
+        timeout = min(FFMPEG_TIMEOUT_SECONDS, remaining)
     try:
-        return subprocess.run(command, check=True, capture_output=True, text=True, timeout=FFMPEG_TIMEOUT_SECONDS)
+        return subprocess.run(command, check=True, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired as e:
+        if budget_limited:
+            raise budget.rejection() from e
         raise RuntimeError(f"{command[0]} tardó más de {FFMPEG_TIMEOUT_SECONDS} s") from e
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"{command[0]} falló: {e.stderr.strip()[-500:]}") from e
 
 
-def probe(video_path: str) -> ProbeResult:
+def probe(video_path: str, budget: Optional[AnalysisBudget] = None) -> ProbeResult:
     result = _run(["ffprobe", "-v", "error", "-select_streams", "v:0",
                    "-show_entries", "stream=avg_frame_rate,r_frame_rate:format=duration",
-                   "-of", "json", video_path])
+                   "-of", "json", video_path], budget)
     return parse_probe(json.loads(result.stdout or "{}"))
 
 
 @contextmanager
-def normalized_video(video_path: str, max_seconds: float = MAX_VIDEO_SECONDS) -> Iterator[str]:
-    """Entrega la ruta de una copia normalizada del video y la borra al terminar."""
+def normalized_video(video_path: str, max_seconds: float = MAX_VIDEO_SECONDS,
+                     budget: Optional[AnalysisBudget] = None) -> Iterator[str]:
+    """Entrega la ruta de una copia normalizada del video y la borra al terminar.
+
+    Con `budget` (el limite del analisis) ffprobe y ffmpeg no pasan de lo que queda de el.
+    """
     if not ffmpeg_available():
         if REQUIRE_FFMPEG:
             raise RuntimeError("ffmpeg/ffprobe no están instalados")
@@ -165,7 +180,7 @@ def normalized_video(video_path: str, max_seconds: float = MAX_VIDEO_SECONDS) ->
         return
 
     try:
-        info = probe(video_path)
+        info = probe(video_path, budget)
     except (RuntimeError, json.JSONDecodeError) as e:
         # El detalle (stderr, rutas) va al log; el usuario recibe el codigo y un texto generico
         logger.warning("ffprobe could not read %s: %s", video_path, e)
@@ -174,7 +189,7 @@ def normalized_video(video_path: str, max_seconds: float = MAX_VIDEO_SECONDS) ->
     output = normalized_path(video_path)
     try:
         try:
-            _run(normalize_command(video_path, output, info.fps, max_seconds))
+            _run(normalize_command(video_path, output, info.fps, max_seconds), budget)
         except RuntimeError as e:
             logger.warning("ffmpeg could not convert %s: %s", video_path, e)
             raise video_unreadable() from e
@@ -182,26 +197,3 @@ def normalized_video(video_path: str, max_seconds: float = MAX_VIDEO_SECONDS) ->
     finally:
         if os.path.exists(output):
             os.remove(output)
-
-
-def make_browser_playable(video_path: str) -> None:
-    """Recodifica el video anotado (mp4v de OpenCV) a H.264 con faststart, en la misma ruta."""
-    if not ffmpeg_available():
-        if REQUIRE_FFMPEG:
-            raise RuntimeError("ffmpeg/ffprobe no están instalados")
-        logger.warning("ffmpeg not installed: %s stays as mp4v and browsers may not play it", video_path)
-        return
-    if not os.path.exists(video_path):
-        # OpenCV no llego a escribir el anotado: las metricas se devuelven igual
-        logger.warning("Tracked video %s was not written", video_path)
-        return
-    raw = raw_path(video_path)
-    os.replace(video_path, raw)
-    try:
-        _run(playable_command(raw, video_path))
-    except (RuntimeError, OSError):
-        # El video anotado es un extra: si falla la recodificacion se conserva el mp4v y las metricas siguen
-        logger.exception("Could not make %s browser playable", video_path)
-        os.replace(raw, video_path)
-        return
-    os.remove(raw)
