@@ -1,4 +1,4 @@
-"""Time limit of an analysis, checked frame by frame inside the analyzers' loops."""
+"""Time limit of an analysis: bounds the ffprobe/ffmpeg normalization and is checked frame by frame."""
 import logging
 import os
 import time
@@ -41,9 +41,16 @@ class Deadline:
     def start(cls) -> "Deadline":
         return cls(max_analysis_seconds())
 
+    def remaining(self) -> float:
+        """Seconds left before the limit (zero or negative once it is reached)."""
+        return self.limit_seconds - (_now() - self.started)
+
+    def rejection(self) -> VideoRejected:
+        return VideoRejected(ANALYSIS_TIMEOUT, f"El análisis superó el límite de {self.limit_seconds:.0f} s")
+
     def check(self) -> None:
         if _now() - self.started > self.limit_seconds:
-            raise VideoRejected(ANALYSIS_TIMEOUT, f"El análisis superó el límite de {self.limit_seconds:.0f} s")
+            raise self.rejection()
 
 
 def no_person_detected() -> VideoRejected:

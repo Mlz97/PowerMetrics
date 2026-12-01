@@ -358,15 +358,31 @@
   height: 220px;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   border: 1px solid var(--pm-line);
   border-radius: 18px;
 }
-.lp-mock__file {
+.lp-mock__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Keep the lifter and the bar in frame when the box crops the photo */
+  object-position: 40% 35%;
+}
+.lp-mock__ai {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgb(11 10 9 / 0.7);
   font-family: var(--pm-mono);
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  color: var(--pm-text-muted);
+  letter-spacing: 0.04em;
+  color: var(--pm-text-secondary);
 }
 .lp-mock__chip {
   position: absolute;

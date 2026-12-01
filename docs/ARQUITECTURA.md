@@ -19,8 +19,8 @@ sequenceDiagram
     BE-->>App: 202 sesión PROCESSING
     BE->>PY: POST /analyze (en segundo plano, @Async)
     PY->>PY: ffmpeg normaliza (H.264, FPS constante, rotado)
-    PY-->>BE: métricas + ruta del vídeo anotado (H.264)
-    BE->>BE: sesión FINISHED (o ERROR con errorCode) y borra original y anotado
+    PY-->>BE: métricas (sin vídeo anotado)
+    BE->>BE: sesión FINISHED (o ERROR con errorCode) y borra el vídeo
     loop cada 2 s (un 429 espera su Retry-After), máx. 30 min
         App->>BE: GET /session/{id}
     end
@@ -103,7 +103,7 @@ stateDiagram-v2
 | `RepDetail` | `repNumber`, `valid`, `minHipAngle`, `minKneeAngle`, `concentricVelocity` | pertenece a una sesión |
 | `JumpDetail` | `jumpNumber`, `flightTime`, `heightFlightCm`, `takeoffVelocity`, `minKneeAngle`, `countermovementDepthCm`, `heightDisplacementCm`, `peakPowerW` | pertenece a una sesión; se devuelve en `jumps[]` |
 
-Los vídeos se guardan en `pwr.storage.dir` (`uploads/` en local, `/data/videos` en Docker) con nombre UUID; el anotado lleva el sufijo `_analyzed.mp4`. `uploads/` está en `.gitignore`. En cuanto la sesión termina (FINISHED o ERROR) el backend borra el original y el anotado y deja las métricas; si un borrado falla, la ruta se conserva y `VideoRetentionJob` (cada día a las 3:00, ficheros con más de `pwr.retention.days` días) lo reintenta.
+Los vídeos se guardan en `pwr.storage.dir` (`uploads/` en local, `/data/videos` en Docker) con nombre UUID. `uploads/` está en `.gitignore`. En cuanto la sesión termina (FINISHED o ERROR) el backend borra el vídeo (y el anotado, si una versión anterior lo generó) y deja las métricas; si un borrado falla, la ruta se conserva y `VideoRetentionJob` (cada día a las 3:00, ficheros con más de `pwr.retention.days` días) lo reintenta.
 
 **Fallos y reinicios.** Cada sesión en `ERROR` lleva `errorCode`: los rechazos de Python (`VIDEO_TOO_LONG`, `NO_VIDEO_TRACK`, `VIDEO_UNREADABLE`, `NO_PERSON_DETECTED`, `ANALYSIS_TIMEOUT`), `ANALYSIS_INTERRUPTED` o `ANALYSIS_FAILED`; la web muestra un mensaje por código. Python corta el bucle de fotogramas a los `PWR_MAX_ANALYSIS_SECONDS` (600) y el backend espera la respuesta como mucho `pwr.analysis.read-timeout-seconds` (720). Al apagarse, el backend espera hasta 30 s a los análisis en curso; al arrancar, `InterruptedAnalysisRecovery` reencola las sesiones que quedaron en `PROCESSING` si su vídeo sigue en disco y si no las marca `ERROR ANALYSIS_INTERRUPTED`.
 
@@ -117,7 +117,7 @@ Los vídeos se guardan en `pwr.storage.dir` (`uploads/` en local, `/data/videos`
 
 `main.py` despacha según `exerciseType` a `SquatAnalyzer` o `JumpAnalyzer`; un vídeo rechazado (`VideoRejected`) responde 422.
 
-**Normalización** (`services/video_normalizer.py`): antes de analizar, `ffprobe` exige pista de vídeo y como mucho `PWR_MAX_VIDEO_SECONDS`; después `ffmpeg` crea una copia H.264 a FPS constante (los mismos FPS del original), rotada según los metadatos, con el lado corto limitado a 1080 px (un vertical de móvil conserva su resolución) y cortada en `PWR_MAX_VIDEO_SECONDS` aunque la cabecera no declare duración. Así los `.mov`/HEVC/VFR de iPhone no rompen OpenCV. La copia se borra al terminar. El vídeo anotado (OpenCV lo escribe en `mp4v`) se recodifica a H.264 con `faststart` para que lo reproduzca el navegador; si eso falla o OpenCV no llegó a escribirlo, las métricas se devuelven igual. Sin ffmpeg instalado se analiza el original con un aviso, salvo con `PWR_REQUIRE_FFMPEG=true` (así está en Docker).
+**Normalización** (`services/video_normalizer.py`): antes de analizar, `ffprobe` exige pista de vídeo y como mucho `PWR_MAX_VIDEO_SECONDS`; después `ffmpeg` crea una copia H.264 a FPS constante (los mismos FPS del original), rotada según los metadatos, con el lado corto limitado a 1080 px (un vertical de móvil conserva su resolución) y cortada en `PWR_MAX_VIDEO_SECONDS` aunque la cabecera no declare duración. Así los `.mov`/HEVC/VFR de iPhone no rompen OpenCV. La copia se borra al terminar. No se genera vídeo anotado: como el vídeo se borra al terminar nadie lo veía, y dibujarlo y recodificarlo costaba ~7 % del tiempo (`processedVideoFilePath` llega `null`). El límite `PWR_MAX_ANALYSIS_SECONDS` cuenta desde el principio: cada llamada a ffprobe/ffmpeg recibe como timeout lo que queda (máx. 300 s) y se comprueba antes de cargar el modelo y en cada fotograma. Sin ffmpeg instalado se analiza el original con un aviso, salvo con `PWR_REQUIRE_FFMPEG=true` (así está en Docker).
 
 > Python lee y escribe el vídeo **en el mismo disco que el backend**, a partir de la ruta que recibe. Ambos servicios tienen que correr en la misma máquina.
 
@@ -211,7 +211,9 @@ La interfaz sigue el diseño "PowerMetrics 1B" de Claude Design (tema oscuro, ac
 | 3. Web | `cd web && npm install && npm run dev` → http://localhost:5173 |
 | 3b. App Android | Abrir `FEPerfectSquat/` en Android Studio y ejecutar en el emulador |
 
-Sin ffmpeg en local el análisis funciona con el vídeo original, pero los HEVC pueden fallar y el anotado puede no reproducirse en el navegador. Para producción: [DESPLIEGUE.md](DESPLIEGUE.md).
+Sin ffmpeg en local el análisis funciona con el vídeo original, pero los HEVC pueden fallar.
+
+**Rendimiento** (vídeo a 45º de 31 s a 60 fps, 1867 fotogramas, 478×850): ~195 s en local y ~190 s en Docker con `cpus: 2`, de los que ~180 s son el modelo de pose (`model_complexity=2`) fotograma a fotograma. MediaPipe usa en la práctica un solo núcleo, así que más CPU no acelera un análisis (sí permite más análisis a la vez). Medido en `odd/tasks/faster-analysis.md`. Para producción: [DESPLIEGUE.md](DESPLIEGUE.md).
 
 ## Tests
 

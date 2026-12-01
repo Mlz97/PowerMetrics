@@ -6,7 +6,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
@@ -18,8 +17,6 @@ from services.video_normalizer import (  # noqa: E402
     normalize_command,
     normalized_path,
     parse_probe,
-    playable_command,
-    raw_path,
 )
 
 HAS_FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
@@ -143,12 +140,6 @@ class CommandTest(unittest.TestCase):
         command = normalize_command("/videos/a.mov", "/videos/a_normalized.mp4", fps=None, max_seconds=60)
         self.assertNotIn("-r", command)
 
-    def test_playable_command_uses_faststart_h264(self):
-        command = playable_command("/videos/a_analyzed.raw.mp4", "/videos/a_analyzed.mp4")
-        self.assertEqual(command[command.index("-c:v") + 1], "libx264")
-        self.assertEqual(command[command.index("-movflags") + 1], "+faststart")
-        self.assertEqual(command[-1], "/videos/a_analyzed.mp4")
-
     def test_normalized_path_never_overwrites_the_input(self):
         for source in ("/videos/a.mp4", "/videos/a.MOV", "/videos/a"):
             with self.subTest(source=source):
@@ -158,38 +149,6 @@ class CommandTest(unittest.TestCase):
 
     def test_temporary_paths_are_unique_so_parallel_analyses_do_not_collide(self):
         self.assertNotEqual(normalized_path("/videos/a.mp4"), normalized_path("/videos/a.mp4"))
-        self.assertNotEqual(raw_path("/videos/a_analyzed.mp4"), raw_path("/videos/a_analyzed.mp4"))
-        self.assertTrue(raw_path("/videos/a_analyzed.mp4").endswith(".raw.mp4"))
-        self.assertTrue(raw_path("/videos/a_analyzed.mp4").startswith("/videos/a_analyzed"))
-
-
-class MakeBrowserPlayableTest(unittest.TestCase):
-
-    def test_missing_annotated_video_is_not_an_error(self):
-        from services import video_normalizer
-
-        with mock.patch.object(video_normalizer, "ffmpeg_available", return_value=True):
-            video_normalizer.make_browser_playable(os.path.join(tempfile.gettempdir(), "pwr-missing_analyzed.mp4"))
-
-    def _assert_failure_keeps_original(self, error):
-        from services import video_normalizer
-
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
-        video = os.path.join(tmp, "a_analyzed.mp4")
-        Path(video).write_bytes(b"mp4v")
-        with mock.patch.object(video_normalizer, "ffmpeg_available", return_value=True), \
-                mock.patch.object(video_normalizer, "_run", side_effect=error), \
-                self.assertLogs(video_normalizer.logger, "ERROR"):
-            video_normalizer.make_browser_playable(video)
-        self.assertEqual(Path(video).read_bytes(), b"mp4v")
-        self.assertEqual(os.listdir(tmp), ["a_analyzed.mp4"])
-
-    def test_ffmpeg_failure_keeps_the_annotated_video(self):
-        self._assert_failure_keeps_original(RuntimeError("ffmpeg falló"))
-
-    def test_os_error_keeps_the_annotated_video(self):
-        self._assert_failure_keeps_original(FileNotFoundError("ffmpeg"))
 
 
 @unittest.skipUnless(HAS_FFMPEG, "ffmpeg/ffprobe not installed")
